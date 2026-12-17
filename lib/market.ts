@@ -11,6 +11,7 @@ const YAHOO_HOSTS = ["https://query2.finance.yahoo.com", "https://query1.finance
 const TROY_OZ_GRAMS = 31.1034768;
 
 const CORE = ["^NSEI", "^INDIAVIX", "GC=F", "CL=F", "INR=X"] as const;
+const CUES = ["^GSPC", "^IXIC"] as const;
 
 type YahooMeta = {
   symbol?: string;
@@ -58,15 +59,21 @@ export function fallbackMarket(): MarketPayload {
       gold: emptyQuote("GC=F", "unavailable", GOLD_NOTE),
       crude: emptyQuote("CL=F", "unavailable", CRUDE_NOTE),
     },
+    cues: {
+      spx: emptyQuote("^GSPC"),
+      nasdaq: emptyQuote("^IXIC"),
+      usdinr: emptyQuote("INR=X"),
+    },
     calls: {},
   };
 }
 
 async function loadMarket(extra: string): Promise<MarketPayload> {
   const symbols = uniqueSymbols(extra);
-  const charts = await mapPool(symbols, 1, (symbol) => fetchChart(symbol));
+  const fetched = Array.from(new Set<string>([...symbols, ...CUES]));
+  const charts = await mapPool(fetched, 2, (symbol) => fetchChart(symbol));
   const bySymbol = new Map<string, Derived>();
-  symbols.forEach((symbol, index) => {
+  fetched.forEach((symbol, index) => {
     const derived = charts[index];
     if (derived) bySymbol.set(symbol, derived);
   });
@@ -82,11 +89,19 @@ async function loadMarket(extra: string): Promise<MarketPayload> {
 
   const calls: Record<string, Quote> = {};
   for (const symbol of symbols) {
-    if ((CORE as readonly string[]).includes(symbol)) continue;
+    if ((CORE as readonly string[]).includes(symbol) || (CUES as readonly string[]).includes(symbol)) continue;
     calls[symbol] = quoteFrom(bySymbol.get(symbol), symbol, session, "nse");
   }
 
-  const any = [nifty, vix, gold, crude, ...Object.values(calls)].some((quote) => quote.price != null);
+  const cues = {
+    spx: quoteFrom(bySymbol.get("^GSPC"), "^GSPC", session, "nse"),
+    nasdaq: quoteFrom(bySymbol.get("^IXIC"), "^IXIC", session, "nse"),
+    usdinr: quoteFrom(fx, "INR=X", session, "nse"),
+  };
+
+  const any = [nifty, vix, gold, crude, cues.spx, cues.nasdaq, cues.usdinr, ...Object.values(calls)].some(
+    (quote) => quote.price != null,
+  );
   if (!any) throw new Error("market feed unavailable");
 
   return {
@@ -95,6 +110,7 @@ async function loadMarket(extra: string): Promise<MarketPayload> {
     session,
     source: "yahoo",
     quotes: { nifty, vix, gold, crude },
+    cues,
     calls,
   };
 }

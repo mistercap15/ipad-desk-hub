@@ -59,8 +59,8 @@ export function WallboardMode({
   const phaseText = feedOffline ? "FEED OFFLINE" : phaseLabel(phase);
   const phaseTone = feedOffline ? "bad" : phase;
   return (
-    <section className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-[1.35cqh] bg-[#0b0e13] px-[1.7cqw] pb-[2cqh] pt-[1.7cqh]">
-      <header className="flex min-w-0 items-center gap-[1cqw] pr-11">
+    <section className="mode-wall flex h-full min-h-0 flex-col gap-[1.15cqh] bg-[#0b0e13]">
+      <header className="flex min-w-0 shrink-0 items-center gap-[1cqw] pr-12">
         <ChartIcon className="h-[2.5cqh] w-[2.5cqh] shrink-0 text-[#30d158]" />
         <h1 className="truncate text-[min(2.55cqh,2cqw)] font-semibold tracking-[0.06em] text-white">
           DALAL STREET DESK
@@ -96,6 +96,7 @@ export function WallboardMode({
         </p>
       </header>
 
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-[1.1cqh]">
       <div className="grid min-h-0 grid-cols-4 gap-[1.05cqw]">
         <MetricCard kicker="NIFTY 50" quote={nifty} digits={DIGITS.nifty} />
         <MetricCard kicker="INDIA VIX" quote={vix} digits={DIGITS.vix} />
@@ -104,7 +105,7 @@ export function WallboardMode({
       </div>
 
       <div className="grid min-h-0 grid-cols-[0.92fr_0.92fr_1.55fr] gap-[1.05cqw]">
-        <article className="flex min-h-0 flex-col rounded-[22px] border border-[#30d158]/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(48,209,88,0.16),transparent_58%),linear-gradient(180deg,#132018,#101614)] p-[1.5cqh_1.3cqw]">
+        <article className="flex h-full min-h-0 flex-col rounded-[22px] border border-[#30d158]/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(48,209,88,0.16),transparent_58%),linear-gradient(180deg,#132018,#101614)] p-[1.3cqh_1.2cqw]">
           <header className="flex items-start justify-between">
             <p className="text-[min(1.4cqh,1.2cqw)] font-semibold tracking-[0.16em] text-[#30d158]">FOCUS SECTOR</p>
             <span className="grid h-[3.4cqh] w-[3.4cqh] place-items-center rounded-full border border-[#30d158]/40 text-[#30d158]">
@@ -126,7 +127,7 @@ export function WallboardMode({
           </button>
         </article>
 
-        <article className="flex min-h-0 flex-col rounded-[22px] border border-[#ff5b54]/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(255,91,84,0.16),transparent_58%),linear-gradient(180deg,#241416,#140e10)] p-[1.5cqh_1.3cqw]">
+        <article className="flex h-full min-h-0 flex-col rounded-[22px] border border-[#ff5b54]/30 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(255,91,84,0.16),transparent_58%),linear-gradient(180deg,#241416,#140e10)] p-[1.3cqh_1.2cqw]">
           <header className="flex items-start justify-between">
             <p className="text-[min(1.4cqh,1.2cqw)] font-semibold tracking-[0.16em] text-[#ff6b64]">AVOID SECTOR</p>
             <span className="grid h-[3.4cqh] w-[3.4cqh] place-items-center rounded-full border border-[#ff5b54]/35 text-[#ff6b64]">
@@ -148,7 +149,7 @@ export function WallboardMode({
           </button>
         </article>
 
-        <article className="flex min-h-0 flex-col rounded-[22px] border border-white/10 bg-[#14181c] p-[1.35cqh_1.2cqw]">
+        <article className="flex h-full min-h-0 flex-col rounded-[22px] border border-white/10 bg-[#14181c] p-[1.2cqh_1.15cqw]">
           <header className="mb-[1cqh] flex items-center justify-between">
             <h2 className="text-[min(2.15cqh,1.7cqw)] font-semibold text-white">Open Calls</h2>
             {alertOn ? (
@@ -184,6 +185,7 @@ export function WallboardMode({
           )}
         </article>
       </div>
+      </div>
     </section>
   );
 }
@@ -214,7 +216,7 @@ function MetricCard({
   const badge =
     tone === "down" ? "bg-[#ff5b54]/15 text-[#ff5b54]" : tone === "up" ? "bg-[#30d158]/15 text-[#30d158]" : "bg-white/10 text-white/50";
   return (
-    <article className="flex min-w-0 flex-col justify-between rounded-[20px] border border-white/10 bg-[#151a20] px-[1.1cqw] py-[1.35cqh] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+    <article className="flex h-full min-h-0 min-w-0 flex-col justify-between rounded-[20px] border border-white/10 bg-[#151a20] px-[1.1cqw] py-[1.2cqh] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <header className="flex items-center justify-between gap-2">
         <p className="text-[min(1.35cqh,1.15cqw)] font-semibold tracking-[0.13em] text-white/50">{kicker}</p>
         {proxy && (

@@ -32,12 +32,14 @@ Swipe horizontally, use the arrow keys, or tap the bottom hint to switch by hand
 
 ## Data
 
-- Weather is Pune via Open-Meteo, refreshed about every 15 minutes.
-- Panchang (paksha, tithi, vara) is calculated in the browser from the Moon–Sun ecliptic elongation. Vara changes at sunrise in Pune.
-- `/api/market` reads Yahoo Finance for NIFTY 50 (`^NSEI`), India VIX (`^INDIAVIX`), COMEX gold (`GC=F`), WTI crude (`CL=F`), and USD/INR. Gold and crude are shown as INR proxies and labeled as such — they are not official MCX prints. Quotes are cached for about 60 seconds. If the feed fails, the desk keeps the last good payload or shows an offline state.
+- Weather is the current city. The desk tries the browser location, then `/api/weather` uses Vercel IP headers or a public IP lookup, and falls back to Pune only if both fail. Settings can lock a city through Open-Meteo geocoding. The choice is stored on the iPad. Conditions refresh about every 15 minutes.
+- Panchang (paksha, tithi, vara) is calculated in the browser from the Moon–Sun ecliptic elongation. Vara changes at local sunrise.
+- `/api/market` reads Yahoo Finance for NIFTY 50 (`^NSEI`), India VIX (`^INDIAVIX`), COMEX gold (`GC=F`), WTI crude (`CL=F`), USD/INR, plus global cues S&P 500 (`^GSPC`) and Nasdaq (`^IXIC`). Gold and crude are shown as INR proxies and labeled as such — they are not official MCX prints. Quotes are cached for about 60 seconds. If the feed fails, the desk keeps the last good payload or shows an offline state.
 
 A remote https JSON URL in Settings can refresh the sector, calls, trap state, and priorities. Private hosts are rejected.
 
 ## Desk controls
 
-The corner gear opens Settings: focus and avoid sectors, trap risk, open calls, the three priorities, wake lock, night brightness, and the remote feed. Priorities and the focus timer are stored in `localStorage`.
+The corner gear opens Settings: city, focus and avoid sectors, trap risk, open calls, the calendar note, wake lock, night brightness, and the remote feed. The city lock and desk fields are stored in `localStorage`.
+
+StandBy and Night show a seconds clock, a live countdown to the next NSE open, NSE close, or MCX close (weekends count to Monday 09:15 IST), and overnight global cues. Night replaces the old priority list with a month calendar.

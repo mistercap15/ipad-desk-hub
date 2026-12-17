@@ -24,6 +24,11 @@ export type MarketPayload = {
     gold: Quote;
     crude: Quote;
   };
+  cues?: {
+    spx: Quote;
+    nasdaq: Quote;
+    usdinr: Quote;
+  };
   calls: Record<string, Quote>;
 };
 

@@ -1,4 +1,4 @@
-const CACHE = "desk-hub-v1";
+const CACHE = "desk-hub-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["/"])));

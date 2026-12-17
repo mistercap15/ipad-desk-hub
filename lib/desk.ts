@@ -1,4 +1,4 @@
-import type { DeskState, FeedPayload, Mode, OpenCall, Priority, TimerState, TrapRisk } from "@/lib/types";
+import type { DeskState, FeedPayload, LocationMode, Mode, OpenCall, Priority, TimerState, TrapRisk } from "@/lib/types";
 import { FOCUS_SECONDS } from "@/lib/types";
 
 export const DESK_KEY = "dalal-desk-v1";
@@ -45,6 +45,12 @@ export const DEFAULT_DESK: DeskState = {
   pinnedMode: "standby",
   wakeLock: false,
   nightDim: 1,
+  locationMode: "auto",
+  locationName: "",
+  locationAdmin: "",
+  locationLat: 0,
+  locationLon: 0,
+  locationElev: 0,
 };
 
 export const MODES: Mode[] = ["standby", "wallboard", "night"];
@@ -175,7 +181,17 @@ function sanitizeDesk(value: unknown): DeskState {
     pinnedMode: mode === "standby" || mode === "wallboard" || mode === "night" ? mode : "standby",
     wakeLock: Boolean(source.wakeLock),
     nightDim: clamp(finite(source.nightDim, 1), 0.45, 1),
+    locationMode: locationModeOf(source.locationMode),
+    locationName: cleanText(source.locationName, 48),
+    locationAdmin: cleanText(source.locationAdmin, 64),
+    locationLat: clamp(finite(source.locationLat, 0), -90, 90),
+    locationLon: clamp(finite(source.locationLon, 0), -180, 180),
+    locationElev: clamp(finite(source.locationElev, 0), -500, 9000),
   };
+}
+
+function locationModeOf(value: unknown): LocationMode {
+  return value === "manual" ? "manual" : "auto";
 }
 
 function padPriorities(value: unknown[]): Priority[] {

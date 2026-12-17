@@ -1,7 +1,7 @@
 {
   "name": "Dalal Street Desk",
   "short_name": "Desk Hub",
-  "description": "StandBy desk and NSE/MCX trading wall for Pune.",
+  "description": "StandBy desk and NSE/MCX trading wall for an iPad.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

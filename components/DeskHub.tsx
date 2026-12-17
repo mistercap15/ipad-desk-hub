@@ -6,35 +6,31 @@ import { NightMode } from "@/components/NightMode";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { StandbyMode } from "@/components/StandbyMode";
 import { WallboardMode } from "@/components/WallboardMode";
+import type { Cue } from "@/components/MarketSession";
 import {
   applyFeed,
   DESK_KEY,
   loadDesk,
-  loadTimer,
   MARKET_CACHE_KEY,
   MODES,
-  remainingSeconds,
   restoreSample,
-  TIMER_KEY,
   WEATHER_CACHE_KEY,
   yahooSymbolFor,
 } from "@/lib/desk";
-import { formatDuration } from "@/lib/format";
 import type { MarketPayload } from "@/lib/market-types";
 import { computePanchang } from "@/lib/panchang";
 import { modeForInstant, marketPhase } from "@/lib/time";
-import type { DeskState, FeedPayload, Mode, TimerState } from "@/lib/types";
-import { FOCUS_SECONDS } from "@/lib/types";
-import { weatherVisual, type WeatherPayload } from "@/lib/weather-ui";
+import type { DeskState, FeedPayload, Mode } from "@/lib/types";
+import { PUNE } from "@/lib/types";
+import { weatherVisual, type WeatherPayload, type WeatherSource } from "@/lib/weather-ui";
 
-type SettingsSection = "focus" | "avoid" | "calls" | "priorities" | "feed" | "general";
+type SettingsSection = "focus" | "avoid" | "calls" | "feed" | "general";
 
 export function DeskHub() {
   const [desk, setDesk] = useState<DeskState>(() => initialDesk());
-  const [timer, setTimer] = useState<TimerState>(() => loadTimer());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [market, setMarket] = useState<MarketPayload | null>(null);
-  const [weather, setWeather] = useState<WeatherPayload | null>(null);
+  const [weather, setWeather] = useState<WeatherPayload | null>(() => readWeatherCache());
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [feedMessage, setFeedMessage] = useState("Not synced");
   const [chromeOn, setChromeOn] = useState(false);
@@ -43,30 +39,38 @@ export function DeskHub() {
 
   const now = useMemo(() => new Date(nowMs), [nowMs]);
   const minuteKey = Math.floor(nowMs / 60000);
-  const panchang = useMemo(() => computePanchang(new Date(minuteKey * 60000)), [minuteKey]);
+  const manualLocked = desk.locationMode === "manual" && desk.locationName.length > 0;
+  const place = useMemo(() => {
+    if (manualLocked) {
+      return { latitude: desk.locationLat, longitude: desk.locationLon, elevationM: desk.locationElev };
+    }
+    if (weather && weather.source !== "default") {
+      return { latitude: weather.latitude, longitude: weather.longitude, elevationM: 0 };
+    }
+    return { latitude: PUNE.latitude, longitude: PUNE.longitude, elevationM: PUNE.elevationM };
+  }, [manualLocked, desk.locationLat, desk.locationLon, desk.locationElev, weather]);
+  const panchang = useMemo(() => computePanchang(new Date(minuteKey * 60000), place), [minuteKey, place]);
   const activeMode: Mode = desk.autoMode ? modeForInstant(now) : desk.pinnedMode;
-  const remaining = remainingSeconds(timer, nowMs);
-  const timerLabel = formatDuration(remaining);
-  const timerProgress = timer.durationSec > 0 ? remaining / timer.durationSec : 0;
 
   useEffect(() => {
     localStorage.setItem(DESK_KEY, JSON.stringify(desk));
   }, [desk]);
 
   useEffect(() => {
-    localStorage.setItem(TIMER_KEY, JSON.stringify(timer));
-  }, [timer]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      const tick = Date.now();
-      setNowMs(tick);
-      setTimer((current) => {
-        if (!current.running || remainingSeconds(current, tick) > 0) return current;
-        return { ...current, running: false, remainingSec: 0, updatedAt: tick };
-      });
-    }, 250);
-    return () => window.clearInterval(id);
+    let timer = 0;
+    const tick = () => {
+      setNowMs(Date.now());
+      timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 20);
+    };
+    timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 20);
+    const onVis = () => {
+      if (document.visibilityState === "visible") setNowMs(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   const symbolKey = desk.openCalls.map((call) => yahooSymbolFor(call)).filter(Boolean).sort().join(",");
@@ -99,33 +103,74 @@ export function DeskHub() {
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
+    let generation = 0;
+    const geo = { lat: null as number | null, lon: null as number | null };
+    const manual = manualLocked
+      ? { lat: desk.locationLat, lon: desk.locationLon, city: desk.locationName }
+      : null;
+
+    async function pull(params: URLSearchParams) {
+      const token = ++generation;
       try {
-        const response = await fetch("/api/weather", { cache: "no-store" });
+        const response = await fetch(`/api/weather?${params.toString()}`, { cache: "no-store" });
         const payload = (await response.json()) as WeatherPayload;
-        if (cancelled) return;
-        if (payload.ok) {
-          localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(payload));
+        if (cancelled || token !== generation) return;
+        if (payload.ok) localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(payload));
+        if (payload.ok || payload.city) {
           setWeather(payload);
           return;
         }
         setWeather((current) => current ?? readWeatherCache() ?? payload);
       } catch {
-        if (!cancelled) setWeather((current) => current ?? readWeatherCache());
+        if (!cancelled && token === generation) setWeather((current) => current ?? readWeatherCache());
       }
     }
-    void load();
-    const id = window.setInterval(() => void load(), 15 * 60 * 1000);
+
+    async function refresh() {
+      if (manual) {
+        const params = new URLSearchParams({
+          lat: String(manual.lat),
+          lon: String(manual.lon),
+          city: manual.city,
+          source: "manual",
+        });
+        await pull(params);
+        return;
+      }
+      if (geo.lat != null && geo.lon != null) {
+        await pull(new URLSearchParams({ lat: String(geo.lat), lon: String(geo.lon), source: "geo" }));
+        return;
+      }
+      await pull(new URLSearchParams());
+    }
+
+    void refresh();
+    let geoTimer = 0;
+    if (!manual && "geolocation" in navigator) {
+      geoTimer = window.setTimeout(() => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            geo.lat = pos.coords.latitude;
+            geo.lon = pos.coords.longitude;
+            if (!cancelled) void refresh();
+          },
+          () => {},
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 },
+        );
+      }, 0);
+    }
+    const id = window.setInterval(() => void refresh(), 15 * 60 * 1000);
     const onVis = () => {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") void refresh();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
+      window.clearTimeout(geoTimer);
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [manualLocked, desk.locationLat, desk.locationLon, desk.locationName]);
 
   useEffect(() => {
     if (!desk.wakeLock || !("wakeLock" in navigator)) return;
@@ -232,33 +277,17 @@ export function DeskHub() {
     return () => window.removeEventListener("keydown", onKey);
   }, [settings, stepMode]);
 
-  const toggleTimer = () => {
-    setTimer((current) => {
-      const left = remainingSeconds(current);
-      if (current.running) return { ...current, running: false, remainingSec: left, updatedAt: Date.now() };
-      const startFrom = left <= 0 ? current.durationSec || FOCUS_SECONDS : left;
-      return { ...current, running: true, remainingSec: startFrom, updatedAt: Date.now() };
-    });
-  };
-
-  const resetTimer = () => {
-    setTimer((current) => ({
-      ...current,
-      running: false,
-      remainingSec: current.durationSec || FOCUS_SECONDS,
-      updatedAt: Date.now(),
-    }));
-  };
-
   const visual = weatherVisual(weather?.code ?? null);
   const quotes = market?.quotes;
   const phase = marketPhase(now);
   const feedOffline = market != null && !market.ok && !market.stale;
   const tickerStatus = !market ? "…" : feedOffline ? "OFFLINE" : market.stale ? "STALE" : quotes?.nifty.quality === "live" ? "LIVE" : quotes?.nifty.quality === "delayed" ? "DELAYED" : "LAST";
   const dim = activeMode === "night" && desk.nightDim < 0.999 ? desk.nightDim : 1;
+  const cityName = manualLocked ? desk.locationName : weather?.city || "Locating";
+  const cues = cueList(market);
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-black text-white">
+    <div className="desk-shell bg-black text-white">
       <div className="grid h-full w-full place-items-center">
         <div
           className={`stage ${activeMode === "wallboard" ? "bg-[#0b0e13]" : "bg-black"}`}
@@ -288,18 +317,14 @@ export function DeskHub() {
                 tempC={weather?.tempC ?? null}
                 weatherIcon={visual.icon}
                 weatherLabel={visual.label}
-                panchangLabel={panchang.label}
-                panchangTitle={panchang.endsAt ? `${panchang.tithi} ends ${panchang.endsAt}` : panchang.label}
+                city={cityName}
+                panchang={panchang}
                 nifty={quotes?.nifty ?? null}
                 gold={quotes?.gold ?? null}
                 tickerStatus={tickerStatus}
                 focusSector={desk.focusSector}
                 trapRisk={desk.trapRisk}
-                timerLabel={timerLabel}
-                timerProgress={timerProgress}
-                timerRunning={timer.running}
-                onToggleTimer={toggleTimer}
-                onResetTimer={resetTimer}
+                cues={cues}
               />
             )}
             {activeMode === "wallboard" && (
@@ -328,24 +353,8 @@ export function DeskHub() {
                 tempC={weather?.tempC ?? null}
                 weatherIcon={visual.icon}
                 weatherLabel={visual.label}
-                timerLabel={timerLabel}
-                timerProgress={timerProgress}
-                timerRunning={timer.running}
-                onToggleTimer={toggleTimer}
-                onResetTimer={resetTimer}
-                priorities={desk.priorities}
-                onTogglePriority={(id) =>
-                  setDesk((current) => ({
-                    ...current,
-                    priorities: current.priorities.map((item) => (item.id === id ? { ...item, done: !item.done } : item)),
-                  }))
-                }
-                onEditPriority={(id, text) =>
-                  setDesk((current) => ({
-                    ...current,
-                    priorities: current.priorities.map((item) => (item.id === id ? { ...item, text: text.slice(0, 60) } : item)),
-                  }))
-                }
+                city={cityName}
+                cues={cues}
                 preMarketLabel={desk.preMarketLabel}
                 preMarketTime={desk.preMarketTime}
               />
@@ -356,7 +365,7 @@ export function DeskHub() {
             type="button"
             aria-label="Open desk settings"
             onClick={() => setSettings("general")}
-            className="absolute top-2.5 right-2.5 z-30 grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
+            className="desk-gear absolute z-30 grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
           >
             <GearIcon />
           </button>
@@ -366,11 +375,11 @@ export function DeskHub() {
               type="button"
               aria-label="Show mode switcher"
               onClick={() => reveal(5200)}
-              className="absolute bottom-[1.1cqh] left-1/2 z-30 h-1 w-8 -translate-x-1/2 rounded-full bg-white/25"
+              className="desk-hint absolute left-1/2 z-30 h-1 w-8 -translate-x-1/2 rounded-full bg-white/25"
             />
           )}
           <div
-            className={`absolute bottom-[1.15cqh] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-black/75 px-1.5 py-1.5 shadow-2xl backdrop-blur-md transition-opacity ${
+            className={`desk-switcher absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-black/75 px-1.5 py-1.5 shadow-2xl backdrop-blur-md transition-opacity ${
               chromeOn ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
           >
@@ -441,10 +450,32 @@ function readWeatherCache(): WeatherPayload | null {
   try {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as WeatherPayload;
+    const parsed = JSON.parse(raw) as Partial<WeatherPayload>;
     if (typeof parsed?.tempC !== "number") return null;
-    return parsed;
+    const source: WeatherSource =
+      parsed.source === "manual" || parsed.source === "geo" || parsed.source === "ip" || parsed.source === "default"
+        ? parsed.source
+        : "default";
+    return {
+      ok: parsed.ok !== false,
+      tempC: parsed.tempC,
+      code: typeof parsed.code === "number" ? parsed.code : null,
+      isDay: parsed.isDay !== false,
+      fetchedAt: parsed.fetchedAt || new Date().toISOString(),
+      city: parsed.city || PUNE.name,
+      latitude: typeof parsed.latitude === "number" ? parsed.latitude : PUNE.latitude,
+      longitude: typeof parsed.longitude === "number" ? parsed.longitude : PUNE.longitude,
+      source,
+    };
   } catch {
     return null;
   }
+}
+
+function cueList(market: MarketPayload | null): Cue[] {
+  return [
+    { label: "S&P 500", quote: market?.cues?.spx ?? null },
+    { label: "Nasdaq", quote: market?.cues?.nasdaq ?? null },
+    { label: "USD/INR", quote: market?.cues?.usdinr ?? null },
+  ];
 }
