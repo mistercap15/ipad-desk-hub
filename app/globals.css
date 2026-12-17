@@ -32,59 +32,51 @@ body {
 .desk-shell {
   position: fixed;
   inset: 0;
-  width: 100dvw;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   height: 100dvh;
   overflow: hidden;
 }
 
 .stage {
-  width: min(100dvw, calc(100dvh * 4 / 3));
-  height: min(100dvh, calc(100dvw * 3 / 4));
-  max-height: 100dvh;
   position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
+  box-sizing: border-box;
   container-type: size;
   touch-action: none;
+  padding-top: max(env(safe-area-inset-top), 36px);
+  padding-bottom: max(env(safe-area-inset-bottom), 28px);
+  padding-left: max(env(safe-area-inset-left), 1.6cqw);
+  padding-right: max(env(safe-area-inset-right), 1.6cqw);
+}
+
+.is-fullscreen .stage {
+  padding-top: 1.25rem;
 }
 
 .mode-standby,
 .mode-night,
 .mode-wall {
   box-sizing: border-box;
-  padding-top: max(env(safe-area-inset-top), 28px);
-  padding-left: max(env(safe-area-inset-left), 1.6cqw);
-  padding-right: max(env(safe-area-inset-right), 1.6cqw);
-}
-
-.mode-standby,
-.mode-night {
-  padding-bottom: max(env(safe-area-inset-bottom), 18px);
-}
-
-.mode-standby {
-  padding-left: max(env(safe-area-inset-left), 3.6cqw);
-  padding-right: max(env(safe-area-inset-right), 3.6cqw);
-}
-
-.mode-night {
-  padding-left: max(env(safe-area-inset-left), 3.4cqw);
-  padding-right: max(env(safe-area-inset-right), 3.4cqw);
-}
-
-.mode-wall {
-  padding-bottom: max(env(safe-area-inset-bottom), 12px);
-}
-
-/* True fullscreen hides the status bar. Drop the 28px floor when the inset is already 0. */
-.is-fullscreen .mode-standby,
-.is-fullscreen .mode-night,
-.is-fullscreen .mode-wall {
-  padding-top: env(safe-area-inset-top, 0px);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
 }
 
 .desk-corner {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  right: calc(env(safe-area-inset-right, 0px) + 6px);
+  top: max(env(safe-area-inset-top), 34px);
+  right: max(env(safe-area-inset-right), 8px);
+}
+
+.is-fullscreen .desk-corner {
+  top: 0.7rem;
 }
 
 .stage[data-fs-toggle] .mode-wall > header {
@@ -117,45 +109,55 @@ body {
   position: relative;
   display: inline-block;
   width: 1ch;
-  height: 1em;
+  height: 1.08em;
   overflow: hidden;
-  line-height: 1;
-  vertical-align: top;
+  line-height: 1.08;
+  vertical-align: middle;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 .roll-digit-leaf {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  height: 100%;
+  top: 0;
+  left: 0;
+  display: block;
   width: 100%;
-  line-height: 1;
+  height: 1.08em;
+  line-height: 1.08;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity;
 }
 
 .roll-in {
-  animation: roll-in 480ms cubic-bezier(0.16, 0.84, 0.28, 1) both;
+  animation: roll-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .roll-out {
-  animation: roll-out 480ms cubic-bezier(0.4, 0, 0.68, 0.2) both;
+  animation: roll-out 260ms ease-in both;
 }
 
 @keyframes roll-in {
   from {
-    transform: translate3d(0, 108%, 0);
+    transform: translate3d(0, 100%, 0);
+    opacity: 0;
   }
   to {
     transform: translate3d(0, 0, 0);
+    opacity: 1;
   }
 }
 
 @keyframes roll-out {
   from {
     transform: translate3d(0, 0, 0);
+    opacity: 1;
   }
   to {
-    transform: translate3d(0, -108%, 0);
+    transform: translate3d(0, -110%, 0);
+    opacity: 0;
   }
 }
 

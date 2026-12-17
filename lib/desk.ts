@@ -42,6 +42,7 @@ export const DEFAULT_DESK: DeskState = {
   preMarketTime: "8:30 AM",
   feedUrl: "",
   autoMode: true,
+  autoSectors: true,
   pinnedMode: "standby",
   wakeLock: false,
   nightDim: 1,
@@ -109,7 +110,8 @@ export function applyFeed(prev: DeskState, feed: FeedPayload): DeskState {
   if (cleanText(feed.focusRationale, 180)) next.focusRationale = cleanText(feed.focusRationale, 180);
   if (cleanText(feed.avoidSector, 40)) next.avoidSector = cleanText(feed.avoidSector, 40);
   if (cleanText(feed.avoidRationale, 180)) next.avoidRationale = cleanText(feed.avoidRationale, 180);
-  if (feed.trapRisk && isRisk(feed.trapRisk)) next.trapRisk = feed.trapRisk;
+  const fedRisk = riskOrNull(feed.trapRisk);
+  if (fedRisk) next.trapRisk = fedRisk;
   if (typeof feed.trapAlert === "boolean") next.trapAlert = feed.trapAlert;
   if (cleanText(feed.preMarketLabel, 40)) next.preMarketLabel = cleanText(feed.preMarketLabel, 40);
   if (cleanText(feed.preMarketTime, 16)) next.preMarketTime = cleanText(feed.preMarketTime, 16);
@@ -170,7 +172,7 @@ function sanitizeDesk(value: unknown): DeskState {
     focusRationale: cleanText(source.focusRationale, 180) || DEFAULT_DESK.focusRationale,
     avoidSector: cleanText(source.avoidSector, 40) || DEFAULT_DESK.avoidSector,
     avoidRationale: cleanText(source.avoidRationale, 180) || DEFAULT_DESK.avoidRationale,
-    trapRisk: isRisk(source.trapRisk) ? source.trapRisk : "LOW",
+    trapRisk: riskOrNull(source.trapRisk) ?? "LOW",
     trapAlert: typeof source.trapAlert === "boolean" ? source.trapAlert : DEFAULT_DESK.trapAlert,
     openCalls: calls,
     priorities,
@@ -178,6 +180,7 @@ function sanitizeDesk(value: unknown): DeskState {
     preMarketTime: cleanText(source.preMarketTime, 16) || DEFAULT_DESK.preMarketTime,
     feedUrl: sanitizeFeedUrl(source.feedUrl),
     autoMode: typeof source.autoMode === "boolean" ? source.autoMode : true,
+    autoSectors: typeof source.autoSectors === "boolean" ? source.autoSectors : true,
     pinnedMode: mode === "standby" || mode === "wallboard" || mode === "night" ? mode : "standby",
     wakeLock: Boolean(source.wakeLock),
     nightDim: clamp(finite(source.nightDim, 1), 0.45, 1),
@@ -252,6 +255,8 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function isRisk(value: unknown): value is TrapRisk {
-  return value === "LOW" || value === "MEDIUM" || value === "HIGH";
+function riskOrNull(value: unknown): TrapRisk | null {
+  if (value === "LOW" || value === "HIGH" || value === "MODERATE") return value;
+  if (value === "MEDIUM") return "MODERATE";
+  return null;
 }

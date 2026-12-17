@@ -34,7 +34,7 @@ Swipe horizontally, use the arrow keys, or tap the bottom hint to switch by hand
 
 - Weather is the current city. The desk tries the browser location, then `/api/weather` uses Vercel IP headers or a public IP lookup, and falls back to Pune only if both fail. Settings can lock a city through Open-Meteo geocoding. The choice is stored on the iPad. Conditions refresh about every 15 minutes.
 - Panchang (paksha, tithi, vara) is calculated in the browser from the Moon–Sun ecliptic elongation. Vara changes at local sunrise.
-- `/api/market` reads Yahoo Finance for NIFTY 50 (`^NSEI`), India VIX (`^INDIAVIX`), COMEX gold (`GC=F`), WTI crude (`CL=F`), USD/INR, plus global cues S&P 500 (`^GSPC`) and Nasdaq (`^IXIC`). Gold and crude are shown as INR proxies and labeled as such — they are not official MCX prints. Quotes are cached for about 60 seconds. If the feed fails, the desk keeps the last good payload or shows an offline state.
+- `/api/market` reads Yahoo Finance for NIFTY 50 (`^NSEI`), India VIX (`^INDIAVIX`), COMEX gold (`GC=F`), WTI crude (`CL=F`), USD/INR, global cues S&P 500 (`^GSPC`) and Nasdaq (`^IXIC`), nine NSE sector indices, and the open-call symbols (for example `RELIANCE.NS`). Gold and crude are INR proxies, not official MCX prints. The desk polls every 30 seconds while the NSE session is live and every 60 seconds otherwise. The server cache is about 25 seconds. With Auto sectors on, focus is the sector beating Nifty, avoid is the sector lagging it, and trap risk comes from India VIX plus the Nifty move.
 
 A remote https JSON URL in Settings can refresh the sector, calls, trap state, and priorities. Private hosts are rejected.
 

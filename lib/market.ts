@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import type { MarketPhase } from "@/lib/time";
 import { marketPhase } from "@/lib/time";
 import { emptyQuote, type MarketPayload, type Quote, type QuoteQuality } from "@/lib/market-types";
+import { buildBias, NSE_SECTORS, type SectorPrint } from "@/lib/sectors";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -43,7 +44,7 @@ const CRUDE_NOTE = "INR proxy: WTI crude (CL=F) × USD/INR per barrel. Not an of
 
 export async function getMarket(extra: string): Promise<MarketPayload> {
   "use cache";
-  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  cacheLife({ stale: 10, revalidate: 25, expire: 90 });
   return loadMarket(extra);
 }
 
@@ -64,6 +65,7 @@ export function fallbackMarket(): MarketPayload {
       nasdaq: emptyQuote("^IXIC"),
       usdinr: emptyQuote("INR=X"),
     },
+    bias: buildBias([], null, null),
     calls: {},
   };
 }
@@ -71,12 +73,21 @@ export function fallbackMarket(): MarketPayload {
 async function loadMarket(extra: string): Promise<MarketPayload> {
   const symbols = uniqueSymbols(extra);
   const fetched = Array.from(new Set<string>([...symbols, ...CUES]));
-  const charts = await mapPool(fetched, 2, (symbol) => fetchChart(symbol));
+  const sectorSymbols = NSE_SECTORS.map((sector) => sector.symbol);
+  const [charts, sectorCharts] = await Promise.all([
+    mapPool(fetched, 3, (symbol) => fetchChart(symbol)),
+    mapPool(sectorSymbols, 4, (symbol) => fetchSector(symbol)),
+  ]);
   const bySymbol = new Map<string, Derived>();
   fetched.forEach((symbol, index) => {
     const derived = charts[index];
     if (derived) bySymbol.set(symbol, derived);
   });
+  const sectorPrints: SectorPrint[] = NSE_SECTORS.map((sector, index) => ({
+    symbol: sector.symbol,
+    name: sector.name,
+    changePercent: sectorCharts[index]?.changePercent ?? null,
+  }));
 
   const session = marketPhase(new Date());
   const nifty = quoteFrom(bySymbol.get("^NSEI"), "^NSEI", session, "nse");
@@ -111,6 +122,7 @@ async function loadMarket(extra: string): Promise<MarketPayload> {
     source: "yahoo",
     quotes: { nifty, vix, gold, crude },
     cues,
+    bias: buildBias(sectorPrints, nifty.changePercent, vix.price),
     calls,
   };
 }
@@ -121,6 +133,14 @@ function uniqueSymbols(extra: string): string[] {
     .map((item) => item.trim().toUpperCase())
     .filter((item) => /^[A-Z0-9.^=-]{1,24}$/.test(item));
   return Array.from(new Set<string>([...CORE, ...extras])).slice(0, 16);
+}
+
+async function fetchSector(symbol: string): Promise<Derived | null> {
+  for (const host of YAHOO_HOSTS) {
+    const daily = await fetchChartRange(host, symbol, "1d", "5d");
+    if (daily?.price != null) return daily;
+  }
+  return null;
 }
 
 async function fetchChart(symbol: string): Promise<Derived | null> {

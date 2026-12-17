@@ -93,6 +93,7 @@ export function DeskHub() {
   }, []);
 
   const symbolKey = desk.openCalls.map((call) => yahooSymbolFor(call)).filter(Boolean).sort().join(",");
+  const refreshMs = marketPhase(new Date(nowMs)) === "live" ? 30_000 : 60_000;
 
   useEffect(() => {
     let cancelled = false;
@@ -113,12 +114,12 @@ export function DeskHub() {
       }
     }
     void load();
-    const id = window.setInterval(() => void load(), 60_000);
+    const id = window.setInterval(() => void load(), refreshMs);
     return () => {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [symbolKey]);
+  }, [symbolKey, refreshMs]);
 
   useEffect(() => {
     let cancelled = false;
@@ -304,10 +305,11 @@ export function DeskHub() {
   const dim = activeMode === "night" && desk.nightDim < 0.999 ? desk.nightDim : 1;
   const cityName = manualLocked ? desk.locationName : weather?.city || "Locating";
   const cues = cueList(market);
+  const board = liveBoard(desk, market);
 
   return (
     <div className={`desk-shell bg-black text-white${fsActive ? " is-fullscreen" : ""}`}>
-      <div className="grid h-full w-full place-items-center">
+      <div className="flex h-full min-h-0 w-full flex-1 flex-col">
         <div
           className={`stage ${activeMode === "wallboard" ? "bg-[#0b0e13]" : "bg-black"}`}
           data-fs-toggle={fsSupported ? "" : undefined}
@@ -330,7 +332,7 @@ export function DeskHub() {
             if (event.clientY > window.innerHeight - 72) reveal(2200);
           }}
         >
-          <div className="mode-fade h-full" key={activeMode} style={dim === 1 ? undefined : { filter: `brightness(${dim})` }}>
+          <div className="mode-fade flex min-h-0 flex-1 flex-col" key={activeMode} style={dim === 1 ? undefined : { filter: `brightness(${dim})` }}>
             {activeMode === "standby" && (
               <StandbyMode
                 now={now}
@@ -342,8 +344,8 @@ export function DeskHub() {
                 nifty={quotes?.nifty ?? null}
                 gold={quotes?.gold ?? null}
                 tickerStatus={tickerStatus}
-                focusSector={desk.focusSector}
-                trapRisk={desk.trapRisk}
+                focusSector={board.focusSector}
+                trapRisk={board.trapRisk}
                 cues={cues}
               />
             )}
@@ -356,12 +358,12 @@ export function DeskHub() {
                 crude={quotes?.crude ?? null}
                 calls={desk.openCalls}
                 callQuotes={market?.calls ?? {}}
-                focusSector={desk.focusSector}
-                focusRationale={desk.focusRationale}
-                avoidSector={desk.avoidSector}
-                avoidRationale={desk.avoidRationale}
+                focusSector={board.focusSector}
+                focusRationale={board.focusRationale}
+                avoidSector={board.avoidSector}
+                avoidRationale={board.avoidRationale}
                 trapAlert={desk.trapAlert}
-                trapRisk={desk.trapRisk}
+                trapRisk={board.trapRisk}
                 feedOffline={feedOffline}
                 delayed={phase === "live" && quotes?.nifty.quality === "delayed"}
                 onOpenSettings={(section) => setSettings(section)}
@@ -506,6 +508,26 @@ function readWeatherCache(): WeatherPayload | null {
   } catch {
     return null;
   }
+}
+
+function liveBoard(desk: DeskState, market: MarketPayload | null) {
+  const bias = market?.bias;
+  if (desk.autoSectors && bias) {
+    return {
+      focusSector: bias.focus?.name || desk.focusSector,
+      focusRationale: bias.focus?.rationale || desk.focusRationale,
+      avoidSector: bias.avoid?.name || desk.avoidSector,
+      avoidRationale: bias.avoid?.rationale || desk.avoidRationale,
+      trapRisk: bias.trapRisk,
+    };
+  }
+  return {
+    focusSector: desk.focusSector,
+    focusRationale: desk.focusRationale,
+    avoidSector: desk.avoidSector,
+    avoidRationale: desk.avoidRationale,
+    trapRisk: desk.trapRisk,
+  };
 }
 
 function cueList(market: MarketPayload | null): Cue[] {

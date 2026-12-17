@@ -18,7 +18,7 @@ export function RollingClock({
     <p
       data-clock={`${clock.hh}:${clock.mm}:${clock.ss}`}
       aria-label={`${clock.hh}:${clock.mm}:${clock.ss} India Standard Time`}
-      className={`roll-clock inline-flex items-center leading-none font-semibold tabular-nums ${color} ${className}`}
+      className={`roll-clock inline-flex items-center font-semibold tabular-nums ${color} ${className}`}
     >
       <RollDigit digit={clock.hh[0] ?? "0"} />
       <RollDigit digit={clock.hh[1] ?? "0"} />
@@ -36,43 +36,38 @@ export function RollingClock({
 
 function Colon() {
   return (
-    <span aria-hidden className="inline-flex w-[0.32em] items-center justify-center self-center pb-[0.06em] text-[0.78em] leading-none opacity-75">
+    <span aria-hidden className="inline-flex w-[0.32em] items-center justify-center self-center pb-[0.04em] text-[0.78em] leading-none opacity-75">
       :
     </span>
   );
 }
 
 function RollDigit({ digit }: { digit: string }) {
-  const reduce = useRef(false);
   const previous = useRef(digit);
-  const [anim, setAnim] = useState<{ id: number; from: string; to: string } | null>(null);
-
-  useEffect(() => {
-    reduce.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }, []);
+  const [frame, setFrame] = useState<{ id: number; from: string; to: string } | null>(null);
 
   useEffect(() => {
     if (previous.current === digit) return;
     const from = previous.current;
     previous.current = digit;
-    if (reduce.current) {
-      setAnim(null);
-      return;
-    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = Date.now() + Math.random();
-    setAnim({ id, from, to: digit });
-    const timer = window.setTimeout(() => {
-      setAnim((current) => (current && current.id === id ? null : current));
-    }, 520);
-    return () => window.clearTimeout(timer);
+    const start = window.setTimeout(() => setFrame({ id, from, to: digit }), 0);
+    const stop = window.setTimeout(() => {
+      setFrame((current) => (current && current.id === id ? null : current));
+    }, 280);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(stop);
+    };
   }, [digit]);
 
   return (
-    <span className="roll-digit" aria-hidden>
-      {anim ? (
+    <span className="roll-digit relative inline-block h-[1.08em] overflow-hidden leading-[1.08]" aria-hidden>
+      {frame ? (
         <>
-          <span className="roll-digit-leaf roll-out">{anim.from}</span>
-          <span className="roll-digit-leaf roll-in">{anim.to}</span>
+          <span className="roll-digit-leaf roll-out">{frame.from}</span>
+          <span className="roll-digit-leaf roll-in">{frame.to}</span>
         </>
       ) : (
         <span className="roll-digit-leaf">{digit}</span>

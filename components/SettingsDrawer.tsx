@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CityHit, DeskState, OpenCall, TrapRisk } from "@/lib/types";
 import { MODES } from "@/lib/desk";
 
-const RISKS: TrapRisk[] = ["LOW", "MEDIUM", "HIGH"];
+const RISKS: TrapRisk[] = ["LOW", "MODERATE", "HIGH"];
 
 export function SettingsDrawer({
   open,
@@ -130,6 +130,12 @@ export function SettingsDrawer({
           <CityPicker desk={desk} onChange={onChange} />
 
           <Group title="Focus sector" id="settings-focus">
+            <Toggle
+              label="Auto sectors"
+              hint="Focus, avoid, and trap risk follow live NSE sectors versus Nifty. Turn this off to keep the manual names below, or a JSON feed."
+              checked={desk.autoSectors}
+              onChange={(autoSectors) => onChange({ autoSectors })}
+            />
             <Field label="Name" value={desk.focusSector} onChange={(focusSector) => onChange({ focusSector })} maxLength={40} />
             <Field
               label="Why focus"
