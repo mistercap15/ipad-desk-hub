@@ -18,6 +18,8 @@ export type Priority = {
   done: boolean;
 };
 
+export type LocationMode = "auto" | "manual";
+
 export type DeskState = {
   focusSector: string;
   focusRationale: string;
@@ -34,6 +36,22 @@ export type DeskState = {
   pinnedMode: Mode;
   wakeLock: boolean;
   nightDim: number;
+  /** "auto" follows GPS, then IP, then Pune. "manual" locks the city below. */
+  locationMode: LocationMode;
+  locationName: string;
+  locationAdmin: string;
+  locationLat: number;
+  locationLon: number;
+  locationElev: number;
+};
+
+export type CityHit = {
+  name: string;
+  admin: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  elevation: number;
 };
 
 export type TimerState = {

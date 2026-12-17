@@ -66,6 +66,78 @@ export function istParts(date: Date): IstParts {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+const MONTH_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** UTC instant for a wall-clock time in Asia/Kolkata. IST has no daylight-saving shift. */
+export function istAt(year: number, month: number, day: number, hour: number, minute: number, second = 0): Date {
+  return new Date(Date.UTC(year, month - 1, day, hour, minute, second) - 5.5 * 60 * 60 * 1000);
+}
+
+export type CalendarDate = {
+  weekdayLong: string;
+  monthLong: string;
+  day: number;
+  month: number;
+  year: number;
+  weekday: number;
+};
+
+export function calendarDate(date: Date): CalendarDate {
+  const p = istParts(date);
+  return {
+    weekdayLong: WEEKDAY_LONG[p.weekday] ?? "",
+    monthLong: MONTH_LONG[p.month - 1] ?? p.monthShort,
+    day: p.day,
+    month: p.month,
+    year: p.year,
+    weekday: p.weekday,
+  };
+}
+
+/** Sunday-first weeks for the IST month containing `year`/`month` (month is 1–12). */
+export function monthMatrix(year: number, month: number): Array<Array<number | null>> {
+  const first = istParts(istAt(year, month, 1, 12, 0)).weekday;
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cells: Array<number | null> = [];
+  for (let i = 0; i < first; i += 1) cells.push(null);
+  for (let day = 1; day <= days; day += 1) cells.push(day);
+  while (cells.length % 7 !== 0) cells.push(null);
+  const rows: Array<Array<number | null>> = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return rows;
+}
+
+/**
+ * Footer label for the night calendar.
+ * Tomorrow when that day is an NSE weekday, otherwise the next weekday name.
+ */
+export function nextSessionWhen(date: Date): string {
+  const p = istParts(date);
+  let cursor = istAt(p.year, p.month, p.day + 1, 12, 0);
+  let day = istParts(cursor);
+  if (day.weekday >= 1 && day.weekday <= 5) return "Tomorrow";
+  for (let i = 0; i < 6 && (day.weekday === 0 || day.weekday === 6); i += 1) {
+    cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
+    day = istParts(cursor);
+  }
+  return WEEKDAY_LONG[day.weekday] ?? "Monday";
+}
+
 function monthIndex(short: string): number {
   const idx = MONTHS.indexOf(short);
   return idx >= 0 ? idx + 1 : 1;

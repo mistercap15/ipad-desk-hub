@@ -9,7 +9,7 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: "Dalal Street Desk",
-  description: "StandBy desk and NSE/MCX trading wall for an iPad in Pune.",
+  description: "StandBy desk and NSE/MCX trading wall for an iPad.",
   applicationName: "Desk Hub",
   manifest: "/manifest.json",
   appleWebApp: {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
-import type { DeskState, OpenCall, TrapRisk } from "@/lib/types";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { CityHit, DeskState, OpenCall, TrapRisk } from "@/lib/types";
 import { MODES } from "@/lib/desk";
 
 const RISKS: TrapRisk[] = ["LOW", "MEDIUM", "HIGH"];
@@ -53,7 +53,7 @@ export function SettingsDrawer({
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <header className="settings-safe flex items-center justify-between border-b border-white/10 px-5 pb-4">
           <h2 id={titleId} className="text-lg font-semibold tracking-tight">
             Desk Settings
           </h2>
@@ -66,7 +66,7 @@ export function SettingsDrawer({
             Done
           </button>
         </header>
-        <div className="desk-scroll flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        <div className="desk-scroll settings-pad flex-1 space-y-6 overflow-y-auto px-5 pt-5">
           <Group title="Display">
             <Toggle
               label="Auto mode"
@@ -110,6 +110,8 @@ export function SettingsDrawer({
               />
             </label>
           </Group>
+
+          <CityPicker desk={desk} onChange={onChange} />
 
           <Group title="Focus sector" id="settings-focus">
             <Field label="Name" value={desk.focusSector} onChange={(focusSector) => onChange({ focusSector })} maxLength={40} />
@@ -195,32 +197,7 @@ export function SettingsDrawer({
             )}
           </Group>
 
-          <Group title="Tonight's priorities" id="settings-priorities">
-            {desk.priorities.map((item, index) => (
-              <Field
-                key={item.id}
-                label={`Priority ${index + 1}`}
-                value={item.text}
-                maxLength={60}
-                onChange={(text) =>
-                  onChange({
-                    priorities: desk.priorities.map((priority) => (priority.id === item.id ? { ...priority, text } : priority)),
-                  })
-                }
-              />
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                onChange({ priorities: desk.priorities.map((item) => ({ ...item, done: false })) })
-              }
-              className="text-sm text-[#f6a31e]"
-            >
-              Clear checks
-            </button>
-          </Group>
-
-          <Group title="Pre-market pill">
+          <Group title="Calendar note">
             <Field
               label="Label"
               value={desk.preMarketLabel}
@@ -244,7 +221,7 @@ export function SettingsDrawer({
               onChange={(feedUrl) => onChange({ feedUrl })}
             />
             <p className="text-xs leading-relaxed text-white/45">
-              An https JSON file can refresh sector, calls, trap state, and priorities. Local display settings stay on this iPad.
+              An https JSON file can refresh sector, calls, trap state, and the calendar note. Local display settings stay on this iPad.
               The desk skips private networks.
             </p>
             <div className="flex items-center justify-between gap-3">
@@ -274,7 +251,6 @@ export function SettingsDrawer({
     "stopLoss": 1195,
     "target": 1274
   }],
-  "priorities": ["Deep work", "Review", "Workout"],
   "preMarketLabel": "Pre-Market Brief",
   "preMarketTime": "8:30 AM"
 }`}</pre>
@@ -289,7 +265,7 @@ export function SettingsDrawer({
               good quotes or shows an offline state instead of breaking the layout.
             </p>
             <p className="text-xs leading-relaxed text-white/50">
-              Panchang uses geocentric ecliptic longitude of the Moon minus the Sun. Each tithi is 12°. Vara flips at sunrise in Pune.
+              Weather follows the iPad location, then the network location, and falls back to Pune. Panchang uses the geocentric ecliptic longitude of the Moon minus the Sun. Each tithi is 12°. Vara flips at local sunrise.
             </p>
             <button type="button" onClick={onRestore} className="text-sm text-white/70 underline decoration-white/20">
               Restore sample desk
@@ -298,6 +274,116 @@ export function SettingsDrawer({
         </div>
       </aside>
     </div>
+  );
+}
+
+function CityPicker({ desk, onChange }: { desk: DeskState; onChange: (patch: Partial<DeskState>) => void }) {
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<CityHit[]>([]);
+  const [status, setStatus] = useState<"idle" | "loading" | "empty" | "error">("idle");
+  const locked = desk.locationMode === "manual" && desk.locationName.length > 0;
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      setStatus("loading");
+      fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: ctrl.signal, cache: "no-store" })
+        .then((response) => response.json())
+        .then((body: { results?: CityHit[] }) => {
+          const results = Array.isArray(body.results) ? body.results : [];
+          setHits(results);
+          setStatus(results.length ? "idle" : "empty");
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          setHits([]);
+          setStatus("error");
+        });
+    }, 280);
+    return () => {
+      ctrl.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  return (
+    <Group title="City">
+      <button
+        type="button"
+        aria-pressed={!locked}
+        onClick={() => onChange({ locationMode: "auto" })}
+        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm ${
+          !locked ? "bg-white text-black" : "bg-white/5 text-white/80"
+        }`}
+      >
+        <span>Auto (Current City)</span>
+        {!locked && <span className="text-xs font-semibold tracking-[0.14em]">ON</span>}
+      </button>
+      {locked ? (
+        <p className="text-sm text-white/80">
+          Locked to {desk.locationName}
+          {desk.locationAdmin ? <span className="text-white/45"> · {desk.locationAdmin}</span> : null}
+        </p>
+      ) : (
+        <p className="text-xs leading-relaxed text-white/45">
+          Uses the iPad location, then network location. Pune is only the fallback.
+        </p>
+      )}
+      <label className="block">
+        <span className="mb-1 block text-xs text-white/50">Search city</span>
+        <input
+          value={query}
+          maxLength={60}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Mumbai, London, Singapore"
+          onChange={(event) => {
+            const next = event.target.value;
+            setQuery(next);
+            if (next.trim().length < 2) {
+              setHits([]);
+              setStatus("idle");
+            }
+          }}
+          className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-base text-white outline-none placeholder:text-white/30 focus:border-[#f6a31e]/70"
+        />
+      </label>
+      {status === "loading" && <p className="text-xs text-white/40">Searching…</p>}
+      {status === "empty" && <p className="text-xs text-white/40">No matching city.</p>}
+      {status === "error" && <p className="text-xs text-[#ff5b54]">Search is unavailable right now.</p>}
+      {hits.length > 0 && (
+        <ul className="overflow-hidden rounded-xl border border-white/10">
+          {hits.map((hit) => {
+            const selected =
+              locked && hit.name === desk.locationName && Math.abs(hit.latitude - desk.locationLat) < 0.02;
+            const place = [hit.admin, hit.country].filter(Boolean).join(", ");
+            return (
+              <li key={`${hit.name}-${hit.latitude}-${hit.longitude}`} className="border-b border-white/10 last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      locationMode: "manual",
+                      locationName: hit.name,
+                      locationAdmin: place,
+                      locationLat: hit.latitude,
+                      locationLon: hit.longitude,
+                      locationElev: hit.elevation,
+                    })
+                  }
+                  className={`flex w-full flex-col px-3 py-2 text-left ${selected ? "bg-[#f6a31e]/15" : "hover:bg-white/5"}`}
+                >
+                  <span className="text-sm text-white">{hit.name}</span>
+                  {place && <span className="text-xs text-white/45">{place}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Group>
   );
 }
 

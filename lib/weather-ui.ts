@@ -1,15 +1,34 @@
+import { PUNE } from "@/lib/types";
+
+export type WeatherSource = "manual" | "geo" | "ip" | "default";
+
 export type WeatherPayload = {
   ok: boolean;
   tempC: number | null;
   code: number | null;
   isDay: boolean;
   fetchedAt: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  source: WeatherSource;
 };
 
 export type WeatherIconName = "sun" | "partly" | "cloud" | "fog" | "drizzle" | "rain" | "snow" | "storm";
 
-export function fallbackWeather(): WeatherPayload {
-  return { ok: false, tempC: null, code: null, isDay: true, fetchedAt: new Date().toISOString() };
+export function fallbackWeather(partial?: Partial<WeatherPayload>): WeatherPayload {
+  return {
+    ok: false,
+    tempC: null,
+    code: null,
+    isDay: true,
+    fetchedAt: new Date().toISOString(),
+    city: PUNE.name,
+    latitude: PUNE.latitude,
+    longitude: PUNE.longitude,
+    source: "default",
+    ...partial,
+  };
 }
 
 /** Condition icon for the desk. Clear conditions use a sun, never a crescent. */

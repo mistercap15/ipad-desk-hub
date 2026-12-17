@@ -29,13 +29,123 @@ body {
   background: rgba(246, 163, 30, 0.35);
 }
 
+.desk-shell {
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .stage {
-  width: min(100vw, calc(100dvh * 4 / 3));
-  height: min(100dvh, calc(100vw * 3 / 4));
+  width: min(100dvw, calc(100dvh * 4 / 3));
+  height: min(100dvh, calc(100dvw * 3 / 4));
+  max-height: 100dvh;
   position: relative;
   overflow: hidden;
   container-type: size;
   touch-action: none;
+}
+
+.mode-standby,
+.mode-night,
+.mode-wall {
+  box-sizing: border-box;
+  padding-top: max(env(safe-area-inset-top), 28px);
+  padding-left: max(env(safe-area-inset-left), 1.6cqw);
+  padding-right: max(env(safe-area-inset-right), 1.6cqw);
+}
+
+.mode-standby,
+.mode-night {
+  padding-bottom: max(env(safe-area-inset-bottom), 18px);
+}
+
+.mode-standby {
+  padding-left: max(env(safe-area-inset-left), 3.6cqw);
+  padding-right: max(env(safe-area-inset-right), 3.6cqw);
+}
+
+.mode-night {
+  padding-left: max(env(safe-area-inset-left), 3.4cqw);
+  padding-right: max(env(safe-area-inset-right), 3.4cqw);
+}
+
+.mode-wall {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+
+.desk-gear {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  right: calc(env(safe-area-inset-right, 0px) + 10px);
+}
+
+.desk-hint {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+}
+
+.desk-switcher {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+}
+
+.settings-safe {
+  padding-top: max(env(safe-area-inset-top), 16px);
+}
+
+.settings-pad {
+  padding-bottom: max(env(safe-area-inset-bottom), 16px);
+}
+
+.roll-clock {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  line-height: 1;
+}
+
+.roll-digit {
+  position: relative;
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+  vertical-align: top;
+}
+
+.roll-digit-leaf {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  width: 100%;
+  line-height: 1;
+}
+
+.roll-in {
+  animation: roll-in 480ms cubic-bezier(0.16, 0.84, 0.28, 1) both;
+}
+
+.roll-out {
+  animation: roll-out 480ms cubic-bezier(0.4, 0, 0.68, 0.2) both;
+}
+
+@keyframes roll-in {
+  from {
+    transform: translate3d(0, 108%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes roll-out {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -108%, 0);
+  }
 }
 
 .desk-card,
@@ -76,7 +186,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .mode-fade,
-  .animate-pulse {
+  .animate-pulse,
+  .roll-in,
+  .roll-out {
     animation: none;
   }
 }

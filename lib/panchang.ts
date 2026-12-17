@@ -45,7 +45,7 @@ const VARAS = [
   "Shanivara",
 ] as const;
 
-const PUNE_OBSERVER = new Astronomy.Observer(PUNE.latitude, PUNE.longitude, PUNE.elevationM);
+type Place = { latitude: number; longitude: number; elevationM?: number };
 
 export type Panchang = {
   paksha: "Shukla" | "Krishna";
@@ -60,14 +60,14 @@ export type Panchang = {
  * Hindu tithi from the geocentric ecliptic elongation of the Moon from the Sun.
  * 0° is amavasya (new moon) and each tithi spans 12°. The ayanamsha cancels
  * because tithi depends only on the difference of longitudes.
- * Vara changes at sunrise in Pune, not at civil midnight.
+ * Vara changes at local sunrise, not at civil midnight.
  */
-export function computePanchang(date: Date): Panchang {
+export function computePanchang(date: Date, place: Place = PUNE): Panchang {
   const elongation = normalize(Astronomy.MoonPhase(date));
   const index = Math.floor(elongation / 12) % 30;
   const paksha: Panchang["paksha"] = index < 15 ? "Shukla" : "Krishna";
   const tithi = TITHIS[index] ?? "Pratipada";
-  const vara = varaAt(date);
+  const vara = varaAt(date, place);
   return {
     paksha,
     tithi,
@@ -78,13 +78,14 @@ export function computePanchang(date: Date): Panchang {
   };
 }
 
-function varaAt(date: Date): string {
+function varaAt(date: Date, place: Place): string {
   const parts = istParts(date);
   const midnightUtc = Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0) - 5.5 * 60 * 60 * 1000;
   const searchFrom = new Date(midnightUtc - 3 * 60 * 60 * 1000);
   let weekday = parts.weekday;
+  const observer = new Astronomy.Observer(place.latitude, place.longitude, place.elevationM ?? 0);
   try {
-    const rise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, PUNE_OBSERVER, +1, searchFrom, 1.5);
+    const rise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, searchFrom, 1.5);
     if (rise && date.getTime() < rise.date.getTime()) {
       weekday = (weekday + 6) % 7;
     }
