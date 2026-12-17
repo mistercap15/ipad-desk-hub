@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GearIcon } from "@/components/Icons";
+import { CompressIcon, ExpandIcon, GearIcon } from "@/components/Icons";
 import { NightMode } from "@/components/NightMode";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { StandbyMode } from "@/components/StandbyMode";
@@ -22,6 +22,7 @@ import { computePanchang } from "@/lib/panchang";
 import { modeForInstant, marketPhase } from "@/lib/time";
 import type { DeskState, FeedPayload, Mode } from "@/lib/types";
 import { PUNE } from "@/lib/types";
+import { fullscreenSupported, isFullscreen, toggleFullscreen } from "@/lib/fullscreen";
 import { weatherVisual, type WeatherPayload, type WeatherSource } from "@/lib/weather-ui";
 
 type SettingsSection = "focus" | "avoid" | "calls" | "feed" | "general";
@@ -34,6 +35,8 @@ export function DeskHub() {
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [feedMessage, setFeedMessage] = useState("Not synced");
   const [chromeOn, setChromeOn] = useState(false);
+  const [fsSupported] = useState(() => fullscreenSupported());
+  const [fsActive, setFsActive] = useState(() => isFullscreen());
   const hideChrome = useRef<number | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
@@ -55,6 +58,22 @@ export function DeskHub() {
   useEffect(() => {
     localStorage.setItem(DESK_KEY, JSON.stringify(desk));
   }, [desk]);
+
+  useEffect(() => {
+    const sync = () => setFsActive(isFullscreen());
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, []);
+
+  const onToggleFullscreen = useCallback(() => {
+    void toggleFullscreen().catch(() => {
+      setFsActive(isFullscreen());
+    });
+  }, []);
 
   useEffect(() => {
     let timer = 0;
@@ -287,10 +306,11 @@ export function DeskHub() {
   const cues = cueList(market);
 
   return (
-    <div className="desk-shell bg-black text-white">
+    <div className={`desk-shell bg-black text-white${fsActive ? " is-fullscreen" : ""}`}>
       <div className="grid h-full w-full place-items-center">
         <div
           className={`stage ${activeMode === "wallboard" ? "bg-[#0b0e13]" : "bg-black"}`}
+          data-fs-toggle={fsSupported ? "" : undefined}
           data-mode={activeMode}
           onPointerDown={(event) => {
             const target = event.target as HTMLElement;
@@ -361,14 +381,27 @@ export function DeskHub() {
             )}
           </div>
 
-          <button
-            type="button"
-            aria-label="Open desk settings"
-            onClick={() => setSettings("general")}
-            className="desk-gear absolute z-30 grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
-          >
-            <GearIcon />
-          </button>
+          <div className="desk-corner absolute z-30 flex items-center">
+            {fsSupported && (
+              <button
+                type="button"
+                aria-label={fsActive ? "Exit full screen" : "Enter full screen"}
+                aria-pressed={fsActive}
+                onClick={onToggleFullscreen}
+                className="grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
+              >
+                {fsActive ? <CompressIcon /> : <ExpandIcon />}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Open desk settings"
+              onClick={() => setSettings("general")}
+              className="grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
+            >
+              <GearIcon />
+            </button>
+          </div>
 
           {!chromeOn && (
             <button
@@ -420,6 +453,9 @@ export function DeskHub() {
         onChange={(patch) => setDesk((current) => ({ ...current, ...patch }))}
         onRestore={() => setDesk((current) => restoreSample(current))}
         onSync={() => void syncFeed(desk.feedUrl)}
+        fullscreenSupported={fsSupported}
+        fullscreenActive={fsActive}
+        onToggleFullscreen={onToggleFullscreen}
       />
     </div>
   );

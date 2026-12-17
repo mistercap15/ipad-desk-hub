@@ -15,6 +15,9 @@ export function SettingsDrawer({
   onChange,
   onRestore,
   onSync,
+  fullscreenSupported,
+  fullscreenActive,
+  onToggleFullscreen,
 }: {
   open: boolean;
   desk: DeskState;
@@ -24,6 +27,9 @@ export function SettingsDrawer({
   onChange: (patch: Partial<DeskState>) => void;
   onRestore: () => void;
   onSync: () => void;
+  fullscreenSupported: boolean;
+  fullscreenActive: boolean;
+  onToggleFullscreen: () => void;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -94,6 +100,16 @@ export function SettingsDrawer({
               checked={desk.wakeLock}
               onChange={(wakeLock) => onChange({ wakeLock })}
             />
+            {fullscreenSupported ? (
+              <Toggle
+                label="Full screen"
+                hint="Hides the browser chrome for an edge-to-edge desk."
+                checked={fullscreenActive}
+                onChange={() => onToggleFullscreen()}
+              />
+            ) : (
+              <p className="text-xs leading-relaxed text-white/45">Open in Safari to use 1-tap true full screen.</p>
+            )}
             <label className="block text-sm">
               <span className="flex items-center justify-between text-white/80">
                 Night brightness

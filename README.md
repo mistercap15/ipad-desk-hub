@@ -40,6 +40,6 @@ A remote https JSON URL in Settings can refresh the sector, calls, trap state, a
 
 ## Desk controls
 
-The corner gear opens Settings: city, focus and avoid sectors, trap risk, open calls, the calendar note, wake lock, night brightness, and the remote feed. The city lock and desk fields are stored in `localStorage`.
+The corner gear opens Settings: city, focus and avoid sectors, trap risk, open calls, the calendar note, wake lock, full screen, night brightness, and the remote feed. The expand icon beside the gear enters true full screen where the browser allows it. A Home Screen web app hides that icon and explains that Safari is required. The city lock and desk fields are stored in `localStorage`.
 
 StandBy and Night show a seconds clock, a live countdown to the next NSE open, NSE close, or MCX close (weekends count to Monday 09:15 IST), and overnight global cues. Night replaces the old priority list with a month calendar.
