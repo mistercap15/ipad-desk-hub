@@ -83,11 +83,17 @@ async function loadMarket(extra: string): Promise<MarketPayload> {
     const derived = charts[index];
     if (derived) bySymbol.set(symbol, derived);
   });
-  const sectorPrints: SectorPrint[] = NSE_SECTORS.map((sector, index) => ({
-    symbol: sector.symbol,
-    name: sector.name,
-    changePercent: sectorCharts[index]?.changePercent ?? null,
-  }));
+  const sectorPrints: SectorPrint[] = NSE_SECTORS.map((sector, index) => {
+    const derived = sectorCharts[index];
+    return {
+      symbol: sector.symbol,
+      name: sector.name,
+      price: derived?.price ?? null,
+      change: derived?.change ?? null,
+      changePercent: derived?.changePercent ?? null,
+      spark: derived?.spark ?? [],
+    };
+  });
 
   const session = marketPhase(new Date());
   const nifty = quoteFrom(bySymbol.get("^NSEI"), "^NSEI", session, "nse");
