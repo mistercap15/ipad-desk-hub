@@ -1,6 +1,6 @@
 export type Mode = "standby" | "wallboard" | "night";
 
-export type TrapRisk = "LOW" | "MEDIUM" | "HIGH";
+export type TrapRisk = "LOW" | "MODERATE" | "HIGH";
 
 export type OpenCall = {
   id: string;
@@ -33,6 +33,8 @@ export type DeskState = {
   preMarketTime: string;
   feedUrl: string;
   autoMode: boolean;
+  /** Live NSE sector ranks drive focus, avoid, and trap risk. */
+  autoSectors: boolean;
   pinnedMode: Mode;
   wakeLock: boolean;
   nightDim: number;

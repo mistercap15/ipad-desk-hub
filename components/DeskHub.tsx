@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GearIcon } from "@/components/Icons";
+import { CompressIcon, ExpandIcon, GearIcon } from "@/components/Icons";
 import { NightMode } from "@/components/NightMode";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { StandbyMode } from "@/components/StandbyMode";
@@ -22,6 +22,7 @@ import { computePanchang } from "@/lib/panchang";
 import { modeForInstant, marketPhase } from "@/lib/time";
 import type { DeskState, FeedPayload, Mode } from "@/lib/types";
 import { PUNE } from "@/lib/types";
+import { fullscreenSupported, isFullscreen, toggleFullscreen } from "@/lib/fullscreen";
 import { weatherVisual, type WeatherPayload, type WeatherSource } from "@/lib/weather-ui";
 
 type SettingsSection = "focus" | "avoid" | "calls" | "feed" | "general";
@@ -34,6 +35,8 @@ export function DeskHub() {
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [feedMessage, setFeedMessage] = useState("Not synced");
   const [chromeOn, setChromeOn] = useState(false);
+  const [fsSupported] = useState(() => fullscreenSupported());
+  const [fsActive, setFsActive] = useState(() => isFullscreen());
   const hideChrome = useRef<number | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
@@ -57,6 +60,22 @@ export function DeskHub() {
   }, [desk]);
 
   useEffect(() => {
+    const sync = () => setFsActive(isFullscreen());
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, []);
+
+  const onToggleFullscreen = useCallback(() => {
+    void toggleFullscreen().catch(() => {
+      setFsActive(isFullscreen());
+    });
+  }, []);
+
+  useEffect(() => {
     let timer = 0;
     const tick = () => {
       setNowMs(Date.now());
@@ -74,6 +93,7 @@ export function DeskHub() {
   }, []);
 
   const symbolKey = desk.openCalls.map((call) => yahooSymbolFor(call)).filter(Boolean).sort().join(",");
+  const refreshMs = marketPhase(new Date(nowMs)) === "live" ? 30_000 : 60_000;
 
   useEffect(() => {
     let cancelled = false;
@@ -94,12 +114,12 @@ export function DeskHub() {
       }
     }
     void load();
-    const id = window.setInterval(() => void load(), 60_000);
+    const id = window.setInterval(() => void load(), refreshMs);
     return () => {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [symbolKey]);
+  }, [symbolKey, refreshMs]);
 
   useEffect(() => {
     let cancelled = false;
@@ -285,12 +305,14 @@ export function DeskHub() {
   const dim = activeMode === "night" && desk.nightDim < 0.999 ? desk.nightDim : 1;
   const cityName = manualLocked ? desk.locationName : weather?.city || "Locating";
   const cues = cueList(market);
+  const board = liveBoard(desk, market);
 
   return (
-    <div className="desk-shell bg-black text-white">
-      <div className="grid h-full w-full place-items-center">
+    <div className={`desk-shell bg-black text-white${fsActive ? " is-fullscreen" : ""}`}>
+      <div className="flex h-full min-h-0 w-full flex-1 flex-col">
         <div
           className={`stage ${activeMode === "wallboard" ? "bg-[#0b0e13]" : "bg-black"}`}
+          data-fs-toggle={fsSupported ? "" : undefined}
           data-mode={activeMode}
           onPointerDown={(event) => {
             const target = event.target as HTMLElement;
@@ -310,7 +332,7 @@ export function DeskHub() {
             if (event.clientY > window.innerHeight - 72) reveal(2200);
           }}
         >
-          <div className="mode-fade h-full" key={activeMode} style={dim === 1 ? undefined : { filter: `brightness(${dim})` }}>
+          <div className="mode-fade flex min-h-0 flex-1 flex-col" key={activeMode} style={dim === 1 ? undefined : { filter: `brightness(${dim})` }}>
             {activeMode === "standby" && (
               <StandbyMode
                 now={now}
@@ -322,8 +344,8 @@ export function DeskHub() {
                 nifty={quotes?.nifty ?? null}
                 gold={quotes?.gold ?? null}
                 tickerStatus={tickerStatus}
-                focusSector={desk.focusSector}
-                trapRisk={desk.trapRisk}
+                focusSector={board.focusSector}
+                trapRisk={board.trapRisk}
                 cues={cues}
               />
             )}
@@ -336,12 +358,12 @@ export function DeskHub() {
                 crude={quotes?.crude ?? null}
                 calls={desk.openCalls}
                 callQuotes={market?.calls ?? {}}
-                focusSector={desk.focusSector}
-                focusRationale={desk.focusRationale}
-                avoidSector={desk.avoidSector}
-                avoidRationale={desk.avoidRationale}
+                focusSector={board.focusSector}
+                focusRationale={board.focusRationale}
+                avoidSector={board.avoidSector}
+                avoidRationale={board.avoidRationale}
                 trapAlert={desk.trapAlert}
-                trapRisk={desk.trapRisk}
+                trapRisk={board.trapRisk}
                 feedOffline={feedOffline}
                 delayed={phase === "live" && quotes?.nifty.quality === "delayed"}
                 onOpenSettings={(section) => setSettings(section)}
@@ -361,14 +383,27 @@ export function DeskHub() {
             )}
           </div>
 
-          <button
-            type="button"
-            aria-label="Open desk settings"
-            onClick={() => setSettings("general")}
-            className="desk-gear absolute z-30 grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
-          >
-            <GearIcon />
-          </button>
+          <div className="desk-corner absolute z-30 flex items-center">
+            {fsSupported && (
+              <button
+                type="button"
+                aria-label={fsActive ? "Exit full screen" : "Enter full screen"}
+                aria-pressed={fsActive}
+                onClick={onToggleFullscreen}
+                className="grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
+              >
+                {fsActive ? <CompressIcon /> : <ExpandIcon />}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Open desk settings"
+              onClick={() => setSettings("general")}
+              className="grid h-8 w-8 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-white"
+            >
+              <GearIcon />
+            </button>
+          </div>
 
           {!chromeOn && (
             <button
@@ -420,6 +455,9 @@ export function DeskHub() {
         onChange={(patch) => setDesk((current) => ({ ...current, ...patch }))}
         onRestore={() => setDesk((current) => restoreSample(current))}
         onSync={() => void syncFeed(desk.feedUrl)}
+        fullscreenSupported={fsSupported}
+        fullscreenActive={fsActive}
+        onToggleFullscreen={onToggleFullscreen}
       />
     </div>
   );
@@ -470,6 +508,26 @@ function readWeatherCache(): WeatherPayload | null {
   } catch {
     return null;
   }
+}
+
+function liveBoard(desk: DeskState, market: MarketPayload | null) {
+  const bias = market?.bias;
+  if (desk.autoSectors && bias) {
+    return {
+      focusSector: bias.focus?.name || desk.focusSector,
+      focusRationale: bias.focus?.rationale || desk.focusRationale,
+      avoidSector: bias.avoid?.name || desk.avoidSector,
+      avoidRationale: bias.avoid?.rationale || desk.avoidRationale,
+      trapRisk: bias.trapRisk,
+    };
+  }
+  return {
+    focusSector: desk.focusSector,
+    focusRationale: desk.focusRationale,
+    avoidSector: desk.avoidSector,
+    avoidRationale: desk.avoidRationale,
+    trapRisk: desk.trapRisk,
+  };
 }
 
 function cueList(market: MarketPayload | null): Cue[] {

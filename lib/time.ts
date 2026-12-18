@@ -123,19 +123,16 @@ export function monthMatrix(year: number, month: number): Array<Array<number | n
 }
 
 /**
- * Footer label for the night calendar.
- * Tomorrow when that day is an NSE weekday, otherwise the next weekday name.
+ * Calendar footer for the pre-market note.
+ * Weekday before 08:30 IST is today. Mon–Thu after 08:30 is tomorrow.
+ * Friday after 08:30, Saturday, and Sunday point at Monday.
  */
 export function nextSessionWhen(date: Date): string {
   const p = istParts(date);
-  let cursor = istAt(p.year, p.month, p.day + 1, 12, 0);
-  let day = istParts(cursor);
-  if (day.weekday >= 1 && day.weekday <= 5) return "Tomorrow";
-  for (let i = 0; i < 6 && (day.weekday === 0 || day.weekday === 6); i += 1) {
-    cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
-    day = istParts(cursor);
-  }
-  return WEEKDAY_LONG[day.weekday] ?? "Monday";
+  const beforeBrief = p.minutesOfDay < 8 * 60 + 30;
+  if (p.weekday >= 1 && p.weekday <= 5 && beforeBrief) return "Today";
+  if (p.weekday >= 1 && p.weekday <= 4) return "Tomorrow";
+  return "Monday";
 }
 
 function monthIndex(short: string): number {

@@ -13,7 +13,7 @@ import type { WeatherIconName } from "@/lib/weather-ui";
 
 const RISK_COLOR: Record<TrapRisk, string> = {
   LOW: "text-[#30d158]",
-  MEDIUM: "text-[#f6a31e]",
+  MODERATE: "text-[#f6a31e]",
   HIGH: "text-[#ff5b54]",
 };
 

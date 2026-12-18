@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CityHit, DeskState, OpenCall, TrapRisk } from "@/lib/types";
 import { MODES } from "@/lib/desk";
 
-const RISKS: TrapRisk[] = ["LOW", "MEDIUM", "HIGH"];
+const RISKS: TrapRisk[] = ["LOW", "MODERATE", "HIGH"];
 
 export function SettingsDrawer({
   open,
@@ -15,6 +15,9 @@ export function SettingsDrawer({
   onChange,
   onRestore,
   onSync,
+  fullscreenSupported,
+  fullscreenActive,
+  onToggleFullscreen,
 }: {
   open: boolean;
   desk: DeskState;
@@ -24,6 +27,9 @@ export function SettingsDrawer({
   onChange: (patch: Partial<DeskState>) => void;
   onRestore: () => void;
   onSync: () => void;
+  fullscreenSupported: boolean;
+  fullscreenActive: boolean;
+  onToggleFullscreen: () => void;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -94,6 +100,16 @@ export function SettingsDrawer({
               checked={desk.wakeLock}
               onChange={(wakeLock) => onChange({ wakeLock })}
             />
+            {fullscreenSupported ? (
+              <Toggle
+                label="Full screen"
+                hint="Hides the browser chrome for an edge-to-edge desk."
+                checked={fullscreenActive}
+                onChange={() => onToggleFullscreen()}
+              />
+            ) : (
+              <p className="text-xs leading-relaxed text-white/45">Open in Safari to use 1-tap true full screen.</p>
+            )}
             <label className="block text-sm">
               <span className="flex items-center justify-between text-white/80">
                 Night brightness
@@ -114,6 +130,12 @@ export function SettingsDrawer({
           <CityPicker desk={desk} onChange={onChange} />
 
           <Group title="Focus sector" id="settings-focus">
+            <Toggle
+              label="Auto sectors"
+              hint="Focus, avoid, and trap risk follow live NSE sectors versus Nifty. Turn this off to keep the manual names below, or a JSON feed."
+              checked={desk.autoSectors}
+              onChange={(autoSectors) => onChange({ autoSectors })}
+            />
             <Field label="Name" value={desk.focusSector} onChange={(focusSector) => onChange({ focusSector })} maxLength={40} />
             <Field
               label="Why focus"

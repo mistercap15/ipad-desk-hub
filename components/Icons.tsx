@@ -204,6 +204,22 @@ export function ResetIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+export function ExpandIcon({ className = "h-[18px] w-[18px]" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+      <path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function CompressIcon({ className = "h-[18px] w-[18px]" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+      <path d="M4 9V4h5M20 9V4h-5M20 15v5h-5M4 15v5h5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function GearIcon({ className = "h-[18px] w-[18px]" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>

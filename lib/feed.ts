@@ -112,7 +112,8 @@ function normalizeFeed(value: unknown): FeedPayload {
   if (avoidWhy) feed.avoidRationale = avoidWhy;
   if (label) feed.preMarketLabel = label;
   if (time) feed.preMarketTime = time;
-  if (isRisk(source.trapRisk)) feed.trapRisk = source.trapRisk;
+  const risk = asRisk(source.trapRisk);
+  if (risk) feed.trapRisk = risk;
   if (typeof source.trapAlert === "boolean") feed.trapAlert = source.trapAlert;
   if (Array.isArray(source.openCalls)) {
     feed.openCalls = source.openCalls.slice(0, 6).map((call) => {
@@ -150,8 +151,10 @@ function numberOrUndefined(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function isRisk(value: unknown): value is TrapRisk {
-  return value === "LOW" || value === "MEDIUM" || value === "HIGH";
+function asRisk(value: unknown): TrapRisk | null {
+  if (value === "LOW" || value === "HIGH" || value === "MODERATE") return value;
+  if (value === "MEDIUM") return "MODERATE";
+  return null;
 }
 
 function ipBlocked(ip: string): boolean {

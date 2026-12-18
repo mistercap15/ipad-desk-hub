@@ -1,3 +1,5 @@
+import type { MarketBias } from "@/lib/sectors";
+
 export type QuoteQuality = "live" | "delayed" | "last" | "proxy" | "unavailable";
 
 export type Quote = {
@@ -29,6 +31,7 @@ export type MarketPayload = {
     nasdaq: Quote;
     usdinr: Quote;
   };
+  bias?: MarketBias;
   calls: Record<string, Quote>;
 };
 

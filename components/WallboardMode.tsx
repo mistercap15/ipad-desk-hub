@@ -15,6 +15,7 @@ import type { Quote } from "@/lib/market-types";
 import type { OpenCall } from "@/lib/types";
 import { clockParts, marketPhase, phaseLabel } from "@/lib/time";
 import { yahooSymbolFor } from "@/lib/desk";
+import type { TrapRisk } from "@/lib/types";
 
 const DIGITS = { nifty: 2, vix: 2, gold: 0, crude: 0 } as const;
 
@@ -48,7 +49,7 @@ export function WallboardMode({
   avoidSector: string;
   avoidRationale: string;
   trapAlert: boolean;
-  trapRisk: "LOW" | "MEDIUM" | "HIGH";
+  trapRisk: TrapRisk;
   feedOffline: boolean;
   delayed: boolean;
   onOpenSettings: (section: "focus" | "avoid" | "calls") => void;
@@ -160,12 +161,12 @@ export function WallboardMode({
             ) : (
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-[0.8cqw] py-[0.35cqh] text-[min(1.25cqh,1.1cqw)] font-bold tracking-[0.12em] ${
-                  trapRisk === "MEDIUM"
+                  trapRisk === "MODERATE"
                     ? "border-[#f6a31e]/50 text-[#f6a31e]"
                     : "border-[#30d158]/40 text-[#30d158]"
                 }`}
               >
-                {trapRisk === "MEDIUM" ? "ELEVATED" : "LOW RISK"}
+                {trapRisk === "MODERATE" ? "MODERATE" : "LOW RISK"}
               </span>
             )}
           </header>
