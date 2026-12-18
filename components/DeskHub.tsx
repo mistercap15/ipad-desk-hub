@@ -6,7 +6,8 @@ import { NightMode } from "@/components/NightMode";
 import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { StandbyMode } from "@/components/StandbyMode";
 import { WallboardMode } from "@/components/WallboardMode";
-import type { Cue } from "@/components/MarketSession";
+import { NightStars } from "@/components/motion/WeatherPanel";
+import type { Cue } from "@/components/motion/SessionPanel";
 import {
   applyFeed,
   DESK_KEY,
@@ -17,6 +18,7 @@ import {
   WEATHER_CACHE_KEY,
   yahooSymbolFor,
 } from "@/lib/desk";
+import { sectorQuote } from "@/lib/sectors";
 import type { MarketPayload } from "@/lib/market-types";
 import { computePanchang } from "@/lib/panchang";
 import { modeForInstant, marketPhase } from "@/lib/time";
@@ -35,8 +37,8 @@ export function DeskHub() {
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [feedMessage, setFeedMessage] = useState("Not synced");
   const [chromeOn, setChromeOn] = useState(false);
-  const [fsSupported] = useState(() => fullscreenSupported());
-  const [fsActive, setFsActive] = useState(() => isFullscreen());
+  const [fsSupported, setFsSupported] = useState(false);
+  const [fsActive, setFsActive] = useState(false);
   const hideChrome = useRef<number | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
@@ -60,10 +62,15 @@ export function DeskHub() {
   }, [desk]);
 
   useEffect(() => {
+    const detect = window.setTimeout(() => {
+      setFsSupported(fullscreenSupported());
+      setFsActive(isFullscreen());
+    }, 0);
     const sync = () => setFsActive(isFullscreen());
     document.addEventListener("fullscreenchange", sync);
     document.addEventListener("webkitfullscreenchange", sync);
     return () => {
+      window.clearTimeout(detect);
       document.removeEventListener("fullscreenchange", sync);
       document.removeEventListener("webkitfullscreenchange", sync);
     };
@@ -306,12 +313,15 @@ export function DeskHub() {
   const cityName = manualLocked ? desk.locationName : weather?.city || "Locating";
   const cues = cueList(market);
   const board = liveBoard(desk, market);
+  const sectors = market?.bias?.sectors ?? [];
+  const bank = sectorQuote(sectors, "Bank Nifty");
+  const dayTime = weather?.isDay !== false;
 
   return (
     <div className={`desk-shell bg-black text-white${fsActive ? " is-fullscreen" : ""}`}>
       <div className="flex h-full min-h-0 w-full flex-1 flex-col">
         <div
-          className={`stage ${activeMode === "wallboard" ? "bg-[#0b0e13]" : "bg-black"}`}
+          className={`stage hub-bg hub-bg-${activeMode}`}
           data-fs-toggle={fsSupported ? "" : undefined}
           data-mode={activeMode}
           onPointerDown={(event) => {
@@ -332,30 +342,52 @@ export function DeskHub() {
             if (event.clientY > window.innerHeight - 72) reveal(2200);
           }}
         >
-          <div className="mode-fade flex min-h-0 flex-1 flex-col" key={activeMode} style={dim === 1 ? undefined : { filter: `brightness(${dim})` }}>
+          <div className="aurora a1" />
+          <div className="aurora a2" />
+          <div className="aurora a3" />
+          <div className="grain" />
+          {activeMode === "night" ? <NightStars /> : null}
+          <div className="mode-fade flex min-h-0 flex-1 flex-col" key={activeMode}>
             {activeMode === "standby" && (
               <StandbyMode
                 now={now}
                 tempC={weather?.tempC ?? null}
                 weatherIcon={visual.icon}
                 weatherLabel={visual.label}
+                isDay={dayTime}
                 city={cityName}
                 panchang={panchang}
                 nifty={quotes?.nifty ?? null}
+                bank={bank}
+                vix={quotes?.vix ?? null}
                 gold={quotes?.gold ?? null}
                 tickerStatus={tickerStatus}
                 focusSector={board.focusSector}
+                focusRationale={board.focusRationale}
+                avoidSector={board.avoidSector}
                 trapRisk={board.trapRisk}
+                trapAlert={desk.trapAlert}
+                sectors={sectors}
                 cues={cues}
+                preMarketLabel={desk.preMarketLabel}
+                preMarketTime={desk.preMarketTime}
               />
             )}
             {activeMode === "wallboard" && (
               <WallboardMode
                 now={now}
+                tempC={weather?.tempC ?? null}
+                weatherIcon={visual.icon}
+                weatherLabel={visual.label}
+                isDay={dayTime}
+                city={cityName}
+                panchang={panchang}
                 nifty={quotes?.nifty ?? null}
+                bank={bank}
                 vix={quotes?.vix ?? null}
                 gold={quotes?.gold ?? null}
                 crude={quotes?.crude ?? null}
+                tickerStatus={tickerStatus}
                 calls={desk.openCalls}
                 callQuotes={market?.calls ?? {}}
                 focusSector={board.focusSector}
@@ -364,8 +396,12 @@ export function DeskHub() {
                 avoidRationale={board.avoidRationale}
                 trapAlert={desk.trapAlert}
                 trapRisk={board.trapRisk}
+                sectors={sectors}
+                cues={cues}
+                preMarketLabel={desk.preMarketLabel}
+                preMarketTime={desk.preMarketTime}
                 feedOffline={feedOffline}
-                delayed={phase === "live" && quotes?.nifty.quality === "delayed"}
+                phase={phase}
                 onOpenSettings={(section) => setSettings(section)}
               />
             )}
@@ -376,12 +412,15 @@ export function DeskHub() {
                 weatherIcon={visual.icon}
                 weatherLabel={visual.label}
                 city={cityName}
+                panchang={panchang}
                 cues={cues}
                 preMarketLabel={desk.preMarketLabel}
                 preMarketTime={desk.preMarketTime}
+                focusSector={board.focusSector}
               />
             )}
           </div>
+          {dim < 1 ? <div className="night-dimmer" style={{ opacity: 1 - dim }} /> : null}
 
           <div className="desk-corner absolute z-30 flex items-center">
             {fsSupported && (
