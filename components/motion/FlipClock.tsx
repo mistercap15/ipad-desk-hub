@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { calendarDate, clockParts } from "@/lib/time";
 
 const MONTHS = [
@@ -51,48 +51,56 @@ function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/** Top fold + bottom unfold. Stays inside the 1s tick and the 760ms demo step. */
+const FLIP_TOP_MS = 320;
+const FLIP_BOT_MS = 280;
+const FLIP_HOLD_MS = FLIP_TOP_MS + FLIP_BOT_MS + 70;
+
 function FlipDigit({ value }: { value: string }) {
-  const [cur, setCur] = useState(value);
-  const [prev, setPrev] = useState(value);
-  const [flipId, setFlipId] = useState(0);
-  const curRef = useRef(value);
+  const [frame, setFrame] = useState({ prev: value, cur: value, id: 0 });
+  if (value !== frame.cur) {
+    const reduce = typeof window !== "undefined" && reducedMotion();
+    setFrame({ prev: frame.cur, cur: value, id: reduce ? 0 : frame.id + 1 });
+  }
 
   useEffect(() => {
-    if (value === curRef.current) return;
-    const from = curRef.current;
-    curRef.current = value;
-    setPrev(from);
-    setCur(value);
-    if (reducedMotion()) {
-      setFlipId(0);
-      return;
-    }
-    const id = Date.now() + Math.random();
-    setFlipId(id);
+    if (frame.id === 0) return;
+    const id = frame.id;
     const timer = window.setTimeout(() => {
-      setFlipId((current) => (current === id ? 0 : current));
-    }, 680);
+      setFrame((current) => (current.id === id ? { ...current, id: 0 } : current));
+    }, FLIP_HOLD_MS);
     return () => window.clearTimeout(timer);
-  }, [value]);
+  }, [frame.id]);
 
-  const flipping = flipId !== 0;
+  const flipping = frame.id !== 0;
+  const cur = frame.cur;
+  const prev = frame.prev;
+  const face = {
+    ["--flip-top" as string]: `${FLIP_TOP_MS}ms`,
+    ["--flip-bot" as string]: `${FLIP_BOT_MS}ms`,
+  } as CSSProperties;
   return (
-    <div className={`fd${flipping ? " flip" : ""}`}>
+    <div className={`fd${flipping ? " flip" : ""}`} style={face}>
       <div className="hf top">
         <b>{cur}</b>
       </div>
       <div className="hf bot">
         <b>{flipping ? prev : cur}</b>
+        {flipping ? <span className="cast" /> : null}
       </div>
       {flipping ? (
-        <div className="flaps" key={flipId}>
-          <div className="hf ftop">
-            <b>{prev}</b>
-            <span className="sh" />
+        <div className="flaps" key={frame.id}>
+          <div className="flap ftop">
+            <div className="flap-face">
+              <b>{prev}</b>
+              <span className="sh" />
+            </div>
           </div>
-          <div className="hf fbot">
-            <b>{cur}</b>
-            <span className="sh" />
+          <div className="flap fbot">
+            <div className="flap-face">
+              <b>{cur}</b>
+              <span className="sh" />
+            </div>
           </div>
         </div>
       ) : null}
@@ -218,13 +226,20 @@ export function FlipClock({
   const date = calendarDate(now);
   const shown = `${digits[0]}${digits[1]}:${digits[2]}${digits[3]}:${digits[4]}${digits[5]}${hour12 ? ` ${meridiem}` : ""}`;
   const enter = { ["--i" as string]: index } as CSSProperties;
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    runDemo();
+  };
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       className={`card clockcard enter ${className}`}
       style={enter}
       onClick={runDemo}
+      onKeyDown={onKeyDown}
       data-clock={shown}
       aria-label={`Indian Standard Time ${shown}. Tap to replay the flip.`}
     >
@@ -249,6 +264,6 @@ export function FlipClock({
         </span>
         <span className="hint">{footnote ?? "Tap the clock to replay the flip"}</span>
       </div>
-    </button>
+    </div>
   );
 }
