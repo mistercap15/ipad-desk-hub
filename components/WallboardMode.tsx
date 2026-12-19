@@ -45,6 +45,7 @@ export function WallboardMode({
   feedOffline,
   phase,
   onOpenSettings,
+  showSeconds = true,
 }: {
   now: Date;
   tempC: number | null;
@@ -74,6 +75,7 @@ export function WallboardMode({
   feedOffline: boolean;
   phase: "live" | "pre" | "closed";
   onOpenSettings: (section: "focus" | "avoid" | "calls") => void;
+  showSeconds?: boolean;
 }) {
   const [tear, setTear] = useState(0);
   const tiles: QuoteTile[] = [
@@ -90,6 +92,7 @@ export function WallboardMode({
       <FlipClock
         now={now}
         hour12={false}
+        showSeconds={showSeconds}
         className="slot-clock"
         index={0}
         footnote={footnote}
@@ -109,7 +112,7 @@ export function WallboardMode({
           onAvoid={() => onOpenSettings("avoid")}
           index={4}
         />
-        <SessionPanel now={now} cues={cues} index={5} />
+        <SessionPanel now={now} cues={cues} showSeconds={showSeconds} index={5} />
       </div>
       <div className="slot-side">
         <MotionCalendar
@@ -119,6 +122,7 @@ export function WallboardMode({
           preMarketTime={preMarketTime}
           focusSector={focusSector}
           tearKey={tear}
+          showSeconds={showSeconds}
           index={1}
         />
         <WeatherPanel

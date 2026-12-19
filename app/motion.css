@@ -339,6 +339,9 @@
   overflow: visible;
 }
 
+.clock.hm .fd { --w: clamp(42px, 16.8cqi, 132px); }
+.hub-wall .clock.hm .fd { --w: clamp(34px, 11.6cqi, 96px); }
+
 .pair { display: flex; gap: clamp(3px, 0.6cqi, 8px); min-width: 0; }
 
 .fdwrap { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
@@ -461,6 +464,9 @@
   overflow: visible;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
+}
+
+.fd.flip .flap {
   will-change: transform;
 }
 
@@ -1368,6 +1374,7 @@
   .hub .card { height: auto; }
   .hub .card.clockcard { container-type: inline-size; height: auto; }
   .fd, .hub-wall .fd { --w: clamp(36px, 12.2vw, 72px); }
+  .clock.hm .fd, .hub-wall .clock.hm .fd { --w: clamp(48px, 16vw, 92px); }
   .calwrap { flex: none; }
   .calgrid { height: auto; grid-auto-rows: auto; }
   .day { aspect-ratio: 1; height: auto; }
@@ -1380,8 +1387,108 @@
   .qgrid, .qgrid.cols-3, .qgrid.cols-5 { grid-template-columns: minmax(0, 1fr); }
   .bar-row { grid-template-columns: minmax(0, 64px) minmax(0, 1fr) 48px; }
   .fd, .hub-wall .fd { --w: clamp(30px, 13vw, 52px); }
+  .clock.hm .fd, .hub-wall .clock.hm .fd { --w: clamp(40px, 18vw, 68px); }
   .sess { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .cues { width: 100%; }
+}
+
+/* Battery Saver: matte cards, no live backdrop sampling, no idle 60fps loops.
+   Split-flap folds and the calendar tear stay enabled. Frost stays off the
+   card itself so WebKit does not flatten the 3D flaps. */
+.desk-shell.battery-saver .hub .card {
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.desk-shell.battery-saver .hub .card::before {
+  background: #141418;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.desk-shell.battery-saver .hub-bg-night .card,
+.desk-shell.battery-saver .hub-bg-night .card::before {
+  background: #161210;
+}
+
+.desk-shell.battery-saver .aurora {
+  animation: none;
+  will-change: auto;
+  filter: none;
+  opacity: 0.28;
+}
+
+.desk-shell.battery-saver .desk-switcher {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(8, 8, 10, 0.96);
+}
+
+.desk-shell.battery-saver .livedot i,
+.desk-shell.battery-saver .colon i,
+.desk-shell.battery-saver .nightstars i,
+.desk-shell.battery-saver .day.today::before,
+.desk-shell.battery-saver .day.today::after,
+.desk-shell.battery-saver .ticker-track,
+.desk-shell.battery-saver .rays,
+.desk-shell.battery-saver .sunbody,
+.desk-shell.battery-saver .cloud1,
+.desk-shell.battery-saver .cloud2,
+.desk-shell.battery-saver .star,
+.desk-shell.battery-saver .rain,
+.desk-shell.battery-saver .snow,
+.desk-shell.battery-saver .bolt,
+.desk-shell.battery-saver .panch::after,
+.desk-shell.battery-saver .lotus,
+.desk-shell.battery-saver .flame,
+.desk-shell.battery-saver .beacon,
+.desk-shell.battery-saver .shim::before,
+.desk-shell.battery-saver .bar-fill.pos-b,
+.desk-shell.battery-saver .radar::before,
+.desk-shell.battery-saver .head-glow,
+.desk-shell.battery-saver .arrow {
+  animation: none;
+}
+
+.desk-shell.battery-saver .panch::after {
+  opacity: 0;
+}
+
+.desk-shell.battery-saver .ticker-track {
+  transform: none;
+}
+
+.desk-shell.battery-saver .day.today::before,
+.desk-shell.battery-saver .day.today::after {
+  opacity: 0.55;
+  transform: none;
+}
+
+html.page-hidden .aurora,
+html.page-hidden .nightstars i,
+html.page-hidden .livedot i,
+html.page-hidden .colon i,
+html.page-hidden .ticker-track,
+html.page-hidden .rays,
+html.page-hidden .sunbody,
+html.page-hidden .cloud1,
+html.page-hidden .cloud2,
+html.page-hidden .star,
+html.page-hidden .rain,
+html.page-hidden .snow,
+html.page-hidden .bolt,
+html.page-hidden .panch::after,
+html.page-hidden .lotus,
+html.page-hidden .flame,
+html.page-hidden .beacon,
+html.page-hidden .shim::before,
+html.page-hidden .radar::before,
+html.page-hidden .head-glow,
+html.page-hidden .arrow,
+html.page-hidden .day.today::before,
+html.page-hidden .day.today::after {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -32,14 +32,16 @@ Swipe horizontally, use the arrow keys, or tap the bottom hint to switch by hand
 
 ## Data
 
-- Weather is the current city. The desk tries the browser location, then `/api/weather` uses Vercel IP headers or a public IP lookup, and falls back to Pune only if both fail. Settings can lock a city through Open-Meteo geocoding. The choice is stored on the iPad. Conditions refresh about every 15 minutes.
+- Weather is the current city. The desk tries the browser location, then `/api/weather` uses Vercel IP headers or a public IP lookup, and falls back to Pune only if both fail. Settings can lock a city through Open-Meteo geocoding. The choice is stored on the iPad. Conditions refresh about every 30 minutes, and polling pauses while the page is hidden.
 - Panchang (paksha, tithi, vara) is calculated in the browser from the Moon–Sun ecliptic elongation. Vara changes at local sunrise.
-- `/api/market` reads Yahoo Finance for NIFTY 50 (`^NSEI`), India VIX (`^INDIAVIX`), COMEX gold (`GC=F`), WTI crude (`CL=F`), USD/INR, global cues S&P 500 (`^GSPC`) and Nasdaq (`^IXIC`), nine NSE sector indices, and the open-call symbols (for example `RELIANCE.NS`). Gold and crude are INR proxies, not official MCX prints. The desk polls every 30 seconds while the NSE session is live and every 60 seconds otherwise. The server cache is about 25 seconds. With Auto sectors on, focus is the sector beating Nifty, avoid is the sector lagging it, and trap risk comes from India VIX plus the Nifty move.
+- `/api/market` reads Yahoo Finance for NIFTY 50 (`^NSEI`), India VIX (`^INDIAVIX`), COMEX gold (`GC=F`), WTI crude (`CL=F`), USD/INR, global cues S&P 500 (`^GSPC`) and Nasdaq (`^IXIC`), nine NSE sector indices, and the open-call symbols (for example `RELIANCE.NS`). Gold and crude are INR proxies, not official MCX prints. Quotes load once on open and can be refreshed from Settings. Recurring polls run only on weekdays during NSE 09:00–15:45 IST or MCX 09:00–23:55 IST: every 30 seconds while the NSE cash session is live, otherwise every 60 seconds. Nights and weekends skip recurring polls until the next open. Polling pauses while the page is hidden. The server cache is about 25 seconds. With Auto sectors on, focus is the sector beating Nifty, avoid is the sector lagging it, and trap risk comes from India VIX plus the Nifty move.
 
 A remote https JSON URL in Settings can refresh the sector, calls, trap state, and priorities. Private hosts are rejected.
 
 ## Desk controls
 
-The corner gear opens Settings: city, focus and avoid sectors, trap risk, open calls, the calendar note, wake lock, full screen, night brightness, and the remote feed. The expand icon beside the gear enters true full screen where the browser allows it. A Home Screen web app hides that icon and explains that Safari is required. The city lock and desk fields are stored in `localStorage`.
+The corner gear opens Settings: Battery Saver, Show seconds, city, focus and avoid sectors, trap risk, open calls, the calendar note, wake lock, full screen, night brightness, and the remote feed. The expand icon beside the gear enters true full screen where the browser allows it. A Home Screen web app hides that icon and explains that Safari is required. The city lock and desk fields are stored in `localStorage`.
 
-StandBy and Night show a seconds clock, a live countdown to the next NSE open, NSE close, or MCX close (weekends count to Monday 09:15 IST), and overnight global cues. Night replaces the old priority list with a month calendar.
+Battery Saver is on by default. The flip clock shows `HH:MM`, wakes on the next minute boundary, and still folds when a digit changes or when you tap to demo. Cards use a matte dark fill instead of a live frosted blur, and idle ambient motion pauses. Turn Battery Saver off for `HH:MM:SS` and the full ambient motion, or turn Show seconds on if you want the seconds clock while keeping the quieter cards.
+
+StandBy and Night show a clock, a countdown to the next NSE open, NSE close, or MCX close (weekends count to Monday 09:15 IST), and overnight global cues. Night replaces the old priority list with a month calendar.
