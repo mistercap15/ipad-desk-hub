@@ -32,6 +32,7 @@ export function MotionCalendar({
   preMarketTime,
   focusSector,
   tearKey,
+  showSeconds = true,
   index = 1,
   className = "",
 }: {
@@ -40,6 +41,7 @@ export function MotionCalendar({
   preMarketTime: string;
   focusSector?: string;
   tearKey: number;
+  showSeconds?: boolean;
   index?: number;
   className?: string;
 }) {
@@ -55,7 +57,9 @@ export function MotionCalendar({
   const sessionText =
     session.hours > 0
       ? `${session.kicker} ${session.hours}h ${pad(session.minutes)}m`
-      : `${session.kicker} ${pad(session.minutes)}:${pad(session.seconds)}`;
+      : showSeconds
+        ? `${session.kicker} ${pad(session.minutes)}:${pad(session.seconds)}`
+        : `${session.kicker} ${session.minutes}m`;
   const pills = [`${when} · ${preMarketLabel} · ${preMarketTime}`, sessionText, focusSector ? `Focus · ${focusSector}` : ""].filter(
     (pill) => pill.length > 0,
   );

@@ -38,6 +38,10 @@ export type DeskState = {
   pinnedMode: Mode;
   wakeLock: boolean;
   nightDim: number;
+  /** Default on. Hides seconds, pauses ambient GPU motion, and uses matte cards. */
+  batterySaver: boolean;
+  /** When Battery Saver is on, still show HH:MM:SS and wake the clock every second. */
+  showSeconds: boolean;
   /** "auto" follows GPS, then IP, then Pune. "manual" locks the city below. */
   locationMode: LocationMode;
   locationName: string;

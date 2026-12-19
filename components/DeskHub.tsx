@@ -21,6 +21,15 @@ import {
 import { sectorQuote } from "@/lib/sectors";
 import type { MarketPayload } from "@/lib/market-types";
 import { computePanchang } from "@/lib/panchang";
+import {
+  FEED_POLL_MS,
+  WEATHER_POLL_MS,
+  indianMarketsPollingOpen,
+  msUntilMarketPoll,
+  msUntilNextMinute,
+  msUntilNextSecond,
+  secondsVisible,
+} from "@/lib/power";
 import { modeForInstant, marketPhase } from "@/lib/time";
 import type { DeskState, FeedPayload, Mode } from "@/lib/types";
 import { PUNE } from "@/lib/types";
@@ -41,9 +50,12 @@ export function DeskHub() {
   const [fsActive, setFsActive] = useState(false);
   const hideChrome = useRef<number | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  const marketReload = useRef<(() => void) | null>(null);
+  const weatherFetchedAt = useRef(0);
 
   const now = useMemo(() => new Date(nowMs), [nowMs]);
   const minuteKey = Math.floor(nowMs / 60000);
+  const showSeconds = secondsVisible(desk.batterySaver, desk.showSeconds);
   const manualLocked = desk.locationMode === "manual" && desk.locationName.length > 0;
   const place = useMemo(() => {
     if (manualLocked) {
@@ -84,26 +96,32 @@ export function DeskHub() {
 
   useEffect(() => {
     let timer = 0;
+    const delay = () => (showSeconds ? msUntilNextSecond() : msUntilNextMinute());
     const tick = () => {
       setNowMs(Date.now());
-      timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 20);
+      timer = window.setTimeout(tick, delay());
     };
-    timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 20);
-    const onVis = () => {
-      if (document.visibilityState === "visible") setNowMs(Date.now());
+    const arm = () => {
+      window.clearTimeout(timer);
+      document.documentElement.classList.toggle("page-hidden", document.hidden);
+      if (document.hidden) return;
+      setNowMs(Date.now());
+      timer = window.setTimeout(tick, delay());
     };
-    document.addEventListener("visibilitychange", onVis);
+    arm();
+    document.addEventListener("visibilitychange", arm);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("visibilitychange", arm);
+      document.documentElement.classList.remove("page-hidden");
     };
-  }, []);
+  }, [showSeconds]);
 
   const symbolKey = desk.openCalls.map((call) => yahooSymbolFor(call)).filter(Boolean).sort().join(",");
-  const refreshMs = marketPhase(new Date(nowMs)) === "live" ? 30_000 : 60_000;
 
   useEffect(() => {
     let cancelled = false;
+    let timer = 0;
     async function load() {
       try {
         const response = await fetch(`/api/market?symbols=${encodeURIComponent(symbolKey)}`, { cache: "no-store" });
@@ -120,13 +138,38 @@ export function DeskHub() {
         if (!cancelled) setMarket((current) => current ?? readMarketCache());
       }
     }
-    void load();
-    const id = window.setInterval(() => void load(), refreshMs);
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (cancelled || document.hidden) return;
+      timer = window.setTimeout(() => {
+        void load().finally(() => {
+          if (!cancelled) schedule();
+        });
+      }, msUntilMarketPoll(new Date()));
+    };
+    const refresh = () => {
+      void load().finally(() => {
+        if (!cancelled) schedule();
+      });
+    };
+    marketReload.current = refresh;
+    refresh();
+    const onVis = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer);
+        return;
+      }
+      if (indianMarketsPollingOpen(new Date())) refresh();
+      else schedule();
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVis);
+      if (marketReload.current === refresh) marketReload.current = null;
     };
-  }, [symbolKey, refreshMs]);
+  }, [symbolKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +187,7 @@ export function DeskHub() {
         if (cancelled || token !== generation) return;
         if (payload.ok) localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(payload));
         if (payload.ok || payload.city) {
+          weatherFetchedAt.current = Date.now();
           setWeather(payload);
           return;
         }
@@ -186,9 +230,22 @@ export function DeskHub() {
         );
       }, 0);
     }
-    const id = window.setInterval(() => void refresh(), 15 * 60 * 1000);
+    let id = 0;
+    const arm = () => {
+      window.clearInterval(id);
+      if (document.hidden) return;
+      id = window.setInterval(() => {
+        if (!document.hidden) void refresh();
+      }, WEATHER_POLL_MS);
+    };
+    arm();
     const onVis = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.hidden) {
+        window.clearInterval(id);
+        return;
+      }
+      if (Date.now() - weatherFetchedAt.current >= WEATHER_POLL_MS) void refresh();
+      arm();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -255,11 +312,31 @@ export function DeskHub() {
 
   useEffect(() => {
     if (!desk.feedUrl.startsWith("https://") || settings) return;
-    const kick = window.setTimeout(() => void syncFeed(desk.feedUrl), 0);
-    const id = window.setInterval(() => void syncFeed(desk.feedUrl), 5 * 60 * 1000);
+    const kick = window.setTimeout(() => {
+      if (!document.hidden) void syncFeed(desk.feedUrl);
+    }, 0);
+    let id = 0;
+    const arm = () => {
+      window.clearInterval(id);
+      if (document.hidden) return;
+      id = window.setInterval(() => {
+        if (!document.hidden) void syncFeed(desk.feedUrl);
+      }, FEED_POLL_MS);
+    };
+    arm();
+    const onVis = () => {
+      if (document.hidden) {
+        window.clearInterval(id);
+        return;
+      }
+      void syncFeed(desk.feedUrl);
+      arm();
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       window.clearTimeout(kick);
       window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [desk.feedUrl, settings, syncFeed]);
 
@@ -318,7 +395,11 @@ export function DeskHub() {
   const dayTime = weather?.isDay !== false;
 
   return (
-    <div className={`desk-shell bg-black text-white${fsActive ? " is-fullscreen" : ""}`}>
+    <div
+      className={`desk-shell bg-black text-white${fsActive ? " is-fullscreen" : ""}${desk.batterySaver ? " battery-saver" : ""}`}
+      data-battery-saver={desk.batterySaver ? "on" : "off"}
+      data-show-seconds={showSeconds ? "on" : "off"}
+    >
       <div className="flex h-full min-h-0 w-full flex-1 flex-col">
         <div
           className={`stage hub-bg hub-bg-${activeMode}`}
@@ -371,6 +452,7 @@ export function DeskHub() {
                 cues={cues}
                 preMarketLabel={desk.preMarketLabel}
                 preMarketTime={desk.preMarketTime}
+                showSeconds={showSeconds}
               />
             )}
             {activeMode === "wallboard" && (
@@ -403,6 +485,7 @@ export function DeskHub() {
                 feedOffline={feedOffline}
                 phase={phase}
                 onOpenSettings={(section) => setSettings(section)}
+                showSeconds={showSeconds}
               />
             )}
             {activeMode === "night" && (
@@ -417,6 +500,7 @@ export function DeskHub() {
                 preMarketLabel={desk.preMarketLabel}
                 preMarketTime={desk.preMarketTime}
                 focusSector={board.focusSector}
+                showSeconds={showSeconds}
               />
             )}
           </div>
@@ -494,6 +578,7 @@ export function DeskHub() {
         onChange={(patch) => setDesk((current) => ({ ...current, ...patch }))}
         onRestore={() => setDesk((current) => restoreSample(current))}
         onSync={() => void syncFeed(desk.feedUrl)}
+        onRefreshMarket={() => marketReload.current?.()}
         fullscreenSupported={fsSupported}
         fullscreenActive={fsActive}
         onToggleFullscreen={onToggleFullscreen}

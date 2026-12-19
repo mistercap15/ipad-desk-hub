@@ -19,6 +19,7 @@ export function NightMode({
   preMarketLabel,
   preMarketTime,
   focusSector,
+  showSeconds = true,
 }: {
   now: Date;
   tempC: number | null;
@@ -30,11 +31,12 @@ export function NightMode({
   preMarketLabel: string;
   preMarketTime: string;
   focusSector: string;
+  showSeconds?: boolean;
 }) {
   const [tear, setTear] = useState(0);
   return (
     <section className="mode-night hub hub-night">
-      <FlipClock now={now} hour12 className="slot-clock" index={0} onTear={() => setTear((value) => value + 1)} />
+      <FlipClock now={now} hour12 showSeconds={showSeconds} className="slot-clock" index={0} onTear={() => setTear((value) => value + 1)} />
       <MotionCalendar
         className="slot-cal"
         now={now}
@@ -42,6 +44,7 @@ export function NightMode({
         preMarketTime={preMarketTime}
         focusSector={focusSector}
         tearKey={tear}
+        showSeconds={showSeconds}
         index={1}
       />
       <WeatherPanel
@@ -54,7 +57,7 @@ export function NightMode({
         panchang={panchang}
         index={2}
       />
-      <SessionPanel className="slot-sess" now={now} cues={cues} index={3} />
+      <SessionPanel className="slot-sess" now={now} cues={cues} showSeconds={showSeconds} index={3} />
     </section>
   );
 }

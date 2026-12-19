@@ -15,6 +15,7 @@ export function SettingsDrawer({
   onChange,
   onRestore,
   onSync,
+  onRefreshMarket,
   fullscreenSupported,
   fullscreenActive,
   onToggleFullscreen,
@@ -27,6 +28,7 @@ export function SettingsDrawer({
   onChange: (patch: Partial<DeskState>) => void;
   onRestore: () => void;
   onSync: () => void;
+  onRefreshMarket: () => void;
   fullscreenSupported: boolean;
   fullscreenActive: boolean;
   onToggleFullscreen: () => void;
@@ -94,6 +96,20 @@ export function SettingsDrawer({
                 </button>
               ))}
             </div>
+            <Toggle
+              label="Battery Saver"
+              hint="On by default. Hides clock seconds, uses matte cards, and pauses ambient motion. The split-flap clock still folds on each minute."
+              checked={desk.batterySaver}
+              onChange={(batterySaver) =>
+                onChange(batterySaver ? { batterySaver: true, showSeconds: false } : { batterySaver: false, showSeconds: true })
+              }
+            />
+            <Toggle
+              label="Show seconds"
+              hint="Shows HH:MM:SS and wakes the clock every second. Leave this off to keep Battery Saver quiet between minutes."
+              checked={desk.showSeconds}
+              onChange={(showSeconds) => onChange({ showSeconds })}
+            />
             <Toggle
               label="Keep screen awake"
               hint="Uses the Screen Wake Lock API while this desk is open."
@@ -286,6 +302,18 @@ export function SettingsDrawer({
               is WTI CL=F × USD/INR per barrel. Neither is an official MCX feed. If the upstream feed fails, the desk keeps the last
               good quotes or shows an offline state instead of breaking the layout.
             </p>
+            <p className="text-xs leading-relaxed text-white/50">
+              Quotes load once when the desk opens. Recurring polls run only on weekdays while NSE (09:00–15:45 IST) or MCX
+              (09:00–23:55 IST) is open. Nights and weekends stay quiet until the next session. Weather refreshes about every 30
+              minutes. Polling pauses while this page is hidden.
+            </p>
+            <button
+              type="button"
+              onClick={onRefreshMarket}
+              className="rounded-full bg-white px-4 py-2 text-sm font-medium text-black"
+            >
+              Refresh quotes
+            </button>
             <p className="text-xs leading-relaxed text-white/50">
               Weather follows the iPad location, then the network location, and falls back to Pune. Panchang uses the geocentric ecliptic longitude of the Moon minus the Sun. Each tithi is 12°. Vara flips at local sunrise.
             </p>

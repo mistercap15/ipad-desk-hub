@@ -35,6 +35,7 @@ export function StandbyMode({
   cues,
   preMarketLabel,
   preMarketTime,
+  showSeconds = true,
 }: {
   now: Date;
   tempC: number | null;
@@ -57,6 +58,7 @@ export function StandbyMode({
   cues: Cue[];
   preMarketLabel: string;
   preMarketTime: string;
+  showSeconds?: boolean;
 }) {
   const [tear, setTear] = useState(0);
   const tiles: QuoteTile[] = [
@@ -67,7 +69,7 @@ export function StandbyMode({
   ];
   return (
     <section className="mode-standby hub hub-standby">
-      <FlipClock now={now} hour12 className="slot-clock" index={0} onTear={() => setTear((value) => value + 1)} />
+      <FlipClock now={now} hour12 showSeconds={showSeconds} className="slot-clock" index={0} onTear={() => setTear((value) => value + 1)} />
       <QuoteBoard className="slot-quotes" tiles={tiles} status={tickerStatus} columns={4} index={2} />
       <FocusPanel
         className="slot-focus"
@@ -87,6 +89,7 @@ export function StandbyMode({
         preMarketTime={preMarketTime}
         focusSector={focusSector}
         tearKey={tear}
+        showSeconds={showSeconds}
         index={1}
       />
       <WeatherPanel
@@ -99,7 +102,7 @@ export function StandbyMode({
         panchang={panchang}
         index={3}
       />
-      <SessionPanel className="slot-sess" now={now} cues={cues} index={5} />
+      <SessionPanel className="slot-sess" now={now} cues={cues} showSeconds={showSeconds} index={5} />
     </section>
   );
 }

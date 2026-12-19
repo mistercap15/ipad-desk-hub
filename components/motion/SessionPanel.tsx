@@ -24,11 +24,13 @@ function ringLabel(kicker: string): string {
 export function SessionPanel({
   now,
   cues,
+  showSeconds = true,
   index = 5,
   className = "",
 }: {
   now: Date;
   cues: Cue[];
+  showSeconds?: boolean;
   index?: number;
   className?: string;
 }) {
@@ -37,7 +39,12 @@ export function SessionPanel({
   const phase = marketPhase(now);
   const elapsed = 1 - Math.max(0, Math.min(1, session.progress));
   const circumference = 2 * Math.PI * R;
-  const main = session.hours > 0 ? `${session.hours}h ${pad(session.minutes)}m` : `${pad(session.minutes)}:${pad(session.seconds)}`;
+  const main =
+    session.hours > 0
+      ? `${session.hours}h ${pad(session.minutes)}m`
+      : showSeconds
+        ? `${pad(session.minutes)}:${pad(session.seconds)}`
+        : `${session.minutes}m`;
   return (
     <section className={`card session enter ${className}`} style={{ ["--i" as string]: index } as CSSProperties} data-session={session.kicker}>
       <div className="cardhead">
@@ -80,7 +87,8 @@ export function SessionPanel({
         </div>
       </div>
       <p className="sr-only">
-        {session.title} in {session.hours} hours {session.minutes} minutes {session.seconds} seconds.
+        {session.title} in {session.hours} hours {session.minutes} minutes
+        {showSeconds ? ` ${session.seconds} seconds` : ""}.
       </p>
     </section>
   );

@@ -36,11 +36,13 @@ function secToHms(total: number): string {
   return `${pad(Math.floor(s / 3600))}${pad(Math.floor((s % 3600) / 60))}${pad(s % 60)}`;
 }
 
-function face(hms: string, hour12: boolean): string[] {
+function face(hms: string, hour12: boolean, showSeconds: boolean): string[] {
   const h24 = Number(hms.slice(0, 2));
   const h = hour12 ? (h24 % 12 === 0 ? 12 : h24 % 12) : h24;
   const hh = pad(h);
-  return [hh[0] ?? "0", hh[1] ?? "0", hms[2] ?? "0", hms[3] ?? "0", hms[4] ?? "0", hms[5] ?? "0"];
+  const digits = [hh[0] ?? "0", hh[1] ?? "0", hms[2] ?? "0", hms[3] ?? "0"];
+  if (showSeconds) digits.push(hms[4] ?? "0", hms[5] ?? "0");
+  return digits;
 }
 
 function meridiemOf(hms: string): "AM" | "PM" {
@@ -141,6 +143,7 @@ function Colon() {
 export function FlipClock({
   now,
   hour12,
+  showSeconds = true,
   onTear,
   footnote,
   index = 0,
@@ -148,6 +151,7 @@ export function FlipClock({
 }: {
   now: Date;
   hour12: boolean;
+  showSeconds?: boolean;
   onTear?: () => void;
   footnote?: string;
   index?: number;
@@ -156,14 +160,16 @@ export function FlipClock({
   const hms = hmsOf(now);
   const hmsRef = useRef(hms);
   const hour12Ref = useRef(hour12);
+  const showSecondsRef = useRef(showSeconds);
   const onTearRef = useRef(onTear);
   useEffect(() => {
     hmsRef.current = hms;
     hour12Ref.current = hour12;
+    showSecondsRef.current = showSeconds;
     onTearRef.current = onTear;
-  }, [hms, hour12, onTear]);
+  }, [hms, hour12, showSeconds, onTear]);
 
-  const [digits, setDigits] = useState(() => face(hms, hour12));
+  const [digits, setDigits] = useState(() => face(hms, hour12, showSeconds));
   const [meridiem, setMeridiem] = useState(() => meridiemOf(hms));
   const [demoOn, setDemoOn] = useState(false);
   const demoRef = useRef(false);
@@ -178,9 +184,9 @@ export function FlipClock({
 
   useEffect(() => {
     if (demoRef.current) return;
-    setDigits(face(hms, hour12));
+    setDigits(face(hms, hour12, showSeconds));
     setMeridiem(meridiemOf(hms));
-  }, [hms, hour12]);
+  }, [hms, hour12, showSeconds]);
 
   const later = useCallback((fn: () => void, delay: number) => {
     timers.current.push(window.setTimeout(fn, delay));
@@ -190,13 +196,15 @@ export function FlipClock({
     clearTimers();
     const start = hmsRef.current;
     const use12 = hour12Ref.current;
+    const withSeconds = showSecondsRef.current;
     demoRef.current = true;
     setDemoOn(true);
     const base = hmsToSec(start);
-    const targets = Array.from({ length: 6 }, (_, index) => secToHms(base + (index + 1) * (3600 + 61)));
-    let planned = face(start, use12);
+    const stepSec = withSeconds ? 3600 + 61 : 3600 + 60;
+    const targets = Array.from({ length: 6 }, (_, index) => secToHms(base + (index + 1) * stepSec));
+    let planned = face(start, use12, withSeconds);
     targets.forEach((target, step) => {
-      const next = face(target, use12);
+      const next = face(target, use12, withSeconds);
       next.forEach((ch, index) => {
         if (ch === planned[index]) return;
         const delay = step * 760 + index * 85;
@@ -218,13 +226,15 @@ export function FlipClock({
     later(() => {
       demoRef.current = false;
       setDemoOn(false);
-      setDigits(face(hmsRef.current, hour12Ref.current));
+      setDigits(face(hmsRef.current, hour12Ref.current, showSecondsRef.current));
       setMeridiem(meridiemOf(hmsRef.current));
     }, endAt);
   }, [clearTimers, later]);
 
   const date = calendarDate(now);
-  const shown = `${digits[0]}${digits[1]}:${digits[2]}${digits[3]}:${digits[4]}${digits[5]}${hour12 ? ` ${meridiem}` : ""}`;
+  const shown = showSeconds
+    ? `${digits[0]}${digits[1]}:${digits[2]}${digits[3]}:${digits[4]}${digits[5]}${hour12 ? ` ${meridiem}` : ""}`
+    : `${digits[0]}${digits[1]}:${digits[2]}${digits[3]}${hour12 ? ` ${meridiem}` : ""}`;
   const enter = { ["--i" as string]: index } as CSSProperties;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return;
@@ -250,12 +260,16 @@ export function FlipClock({
           {demoOn ? "Demo" : "Live"}
         </span>
       </div>
-      <div className="clock" aria-hidden>
+      <div className={`clock${showSeconds ? "" : " hm"}`} aria-hidden>
         <Pair a={digits[0] ?? "0"} b={digits[1] ?? "0"} unit="HRS" />
         <Colon />
         <Pair a={digits[2] ?? "0"} b={digits[3] ?? "0"} unit="MIN" />
-        <Colon />
-        <Pair a={digits[4] ?? "0"} b={digits[5] ?? "0"} unit="SEC" />
+        {showSeconds ? (
+          <>
+            <Colon />
+            <Pair a={digits[4] ?? "0"} b={digits[5] ?? "0"} unit="SEC" />
+          </>
+        ) : null}
         {hour12 ? <span className="ampm">{meridiem}</span> : null}
       </div>
       <div className="clockfoot">
