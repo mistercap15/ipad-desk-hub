@@ -719,3 +719,52 @@ main .unit .move {
     padding-top: env(safe-area-inset-top, 0px);
   }
 }
+
+main header button {
+  flex: none;
+  white-space: nowrap;
+}
+main header .zone {
+  min-width: 0;
+}
+main header .zone span,
+main header .settingsButton span {
+  width: auto;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+main header .settingsButton {
+  gap: 8px;
+  font-size: 14px;
+  padding: 0 15px;
+  background: #303c50;
+  color: #fff;
+  border: 1px solid #ffffff40;
+}
+main header .settingsButton svg {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  stroke-width: 2;
+}
+main header .settingsButton[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+@media (max-width: 740px) {
+  main header .settingsButton span {
+    display: none;
+  }
+  main header .settingsButton {
+    padding: 0;
+  }
+}
+@media (max-width: 440px) {
+  main header strong {
+    font-size: 0;
+    gap: 0;
+  }
+  main header button {
+    padding: 0 5px;
+    gap: 3px;
+  }
+}

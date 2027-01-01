@@ -45,7 +45,7 @@ import { createRoot } from "react-dom/client";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import {
   Sunset,
-  Settings2,
+  Settings,
   Maximize,
   Minimize,
   Clock,
@@ -251,13 +251,15 @@ function App() {
         {!zen && (
           <label className="zone">
             <Globe />
-            {zone.split("/").pop().replaceAll("_", " ")} ·{" "}
-            {date.toLocaleTimeString("en", {
-              timeZone: zone,
-              hour: "numeric",
-              minute: "2-digit",
-              hour12: !military,
-            })}
+            <span>
+              {zone.split("/").pop().replaceAll("_", " ")} ·{" "}
+              {date.toLocaleTimeString("en", {
+                timeZone: zone,
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: !military,
+              })}
+            </span>
             <select
               aria-label="World clock"
               value={zone}
@@ -291,9 +293,6 @@ function App() {
             {format(left)}
           </button>
         )}
-        <button aria-label="Settings" onClick={() => show(view === 4 ? 6 : 4)}>
-          <Settings2 />
-        </button>
         {(document.fullscreenEnabled || document.webkitFullscreenEnabled) && (
           <button
             aria-label={wide ? "Exit fullscreen" : "Fullscreen"}
@@ -317,6 +316,16 @@ function App() {
             {wide ? <Minimize /> : <Maximize />}
           </button>
         )}
+        <button
+          type="button"
+          className="settingsButton"
+          aria-label="Settings"
+          aria-expanded={view === 4}
+          onClick={() => show(view === 4 ? 6 : 4)}
+        >
+          <Settings aria-hidden="true" />
+          <span>Settings</span>
+        </button>
       </header>
       {view === 6 && (
         <Home
