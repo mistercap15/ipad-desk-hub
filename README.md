@@ -11,7 +11,7 @@ npm run build
 npm run preview -- --host "$(ipconfig getifaddr en0)" --port 4173 --strictPort
 ```
 
-Open the printed network URL in Safari, choose Share → Add to Home Screen, enable Open as Web App if shown, and launch Pulse from its icon. Keep the server running. The system status bar may remain visible. The preview is for local testing only. The quote, weather and news endpoints use server middleware, so serving dist alone will not provide those feeds.
+Open the printed network URL in Safari, choose Share → Add to Home Screen, enable Open as Web App if shown, and launch Pulse from its icon. Keep the server running. The system status bar may remain visible. The preview is for local testing only. The feed handlers in api run as Vercel Functions in production and as Vite middleware locally. Deploy the whole repository with vercel.json, since serving dist alone omits those handlers.
 
 Layouts and tasks use local browser storage. A different address or installation may have separate settings.
 

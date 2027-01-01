@@ -14,5 +14,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "vite preview"
-  }
+  },
+  "type": "module"
 }
